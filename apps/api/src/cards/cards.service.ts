@@ -137,9 +137,10 @@ export class CardsService {
             source: eventSource,
           },
         });
-      } catch {
-        // Analytics must never prevent a public card from loading.
-      }
+            } catch (error) {
+              console.error('Failed to record profile view analytics:', error);
+              // Analytics must never prevent a public card from loading.
+            }
     }
 
     const { id, ownerId, ...publicCard } = card;
