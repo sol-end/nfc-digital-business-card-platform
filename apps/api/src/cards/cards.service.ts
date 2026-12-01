@@ -122,9 +122,9 @@ export class CardsService {
       throw new NotFoundException('Card not found');
      }
     const eventSource =
-     source === 'nfc'
+     source === 'NFC'
      ? LeadSource.NFC
-     : source === 'qr'
+     : source === 'QR'
       ? LeadSource.QR
       : LeadSource.DIRECT;
      

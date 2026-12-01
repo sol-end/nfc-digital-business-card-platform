@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { API_URL, type PublicCard } from '../../../lib/api';
 import CardActions from './card-actions';
 import LeadForm from './lead-form';
-
+import { cookies } from 'next/headers';
 type Props = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ source?: string | string[] }>;
@@ -29,10 +29,18 @@ export default async function PublicCardPage({
   }
 
   const source = getLeadSource(query.source);
+  const cookieStore = await cookies();
+  const token = cookieStore.get('nfc_session')?.value;
   const response = await fetch(
-  `${API_URL}/cards/public/${encodeURIComponent(slug)}?source=${source}`,
-  { cache: 'no-store' },
+   `${API_URL}/cards/public/${encodeURIComponent(slug)}?source=${source}`,
+   {
+      cache: 'no-store',
+      headers: token
+        ? { Authorization: `Bearer ${token}` }
+        : undefined,
+    },
   );
+
 
   if (response.status === 404) notFound();
   if (!response.ok) throw new Error('Unable to load card');

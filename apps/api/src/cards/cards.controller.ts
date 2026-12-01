@@ -26,7 +26,7 @@ import type { Request } from 'express';
 import { PartialType } from '@nestjs/mapped-types';
 import { CardsService } from './cards.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
-
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard.js';
 class CreateCardDto {
   @IsString()
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -86,11 +86,14 @@ type AuthRequest = Request & { userId: string };
 @Controller('cards')
 export class CardsController {
   constructor(private readonly cards: CardsService) {}
-
+  @UseGuards(OptionalJwtAuthGuard)
   @Get('public/:slug')
-  getPublic(@Param('slug') slug: string,
-    @Query('source') source?: string,) {
-    return this.cards.findPublic(slug, source);
+  getPublic(
+    @Param('slug') slug: string,
+    @Query('source') source: string | undefined,
+    @Req() req: Request & { userId?: string },
+  ) {
+    return this.cards.findPublic(slug, source, req.userId);
   }
 
   @UseGuards(JwtAuthGuard)
