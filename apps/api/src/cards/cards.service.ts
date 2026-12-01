@@ -102,6 +102,7 @@ export class CardsService {
   }
  
   async findPublic(slug: string, source?: string, viewerId?: string,) {
+    console.log('PUBLIC_CARD_REQUEST_REACHED:', { slug });
     const card = await this.prisma.businessCard.findFirst({
       where: { slug, isActive: true },
       select: {
@@ -137,6 +138,7 @@ export class CardsService {
             source: eventSource,
           },
         });
+        console.log('PROFILE_VIEW_EVENT_RECORDED:', { slug, source: eventSource });
             } catch (error) {
               console.error('Failed to record profile view analytics:', error);
               // Analytics must never prevent a public card from loading.
