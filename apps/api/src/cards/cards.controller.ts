@@ -116,6 +116,7 @@ export class CardsController {
   analytics(@Req() req: AuthRequest) {return this.cards.analytics(req.userId);
   
    } 
+  @UseGuards(JwtAuthGuard)
   @Get(':id')
   getOne(
     @Req() req: AuthRequest,
