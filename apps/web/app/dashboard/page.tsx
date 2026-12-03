@@ -22,6 +22,11 @@ type FormErrors = Partial<Record<FormField, string>>;
 type Analytics = {
   totalProfileViews: number;
   totalLeads: number;
+  trafficSources: {
+    NFC: number;
+    QR: number;
+    DIRECT: number;
+  };
   cards: {
     slug: string;
     fullName: string;
@@ -103,6 +108,11 @@ export default function Dashboard() {
   const [analytics, setAnalytics] = useState<Analytics>({
     totalProfileViews: 0,
     totalLeads: 0,
+    trafficSources: {
+      NFC: 0,
+      QR: 0,
+      DIRECT: 0,
+    },
     cards: [],
   });
 
@@ -350,6 +360,48 @@ export default function Dashboard() {
             <p className="mt-2 text-3xl font-bold">
               {analytics.totalLeads}
             </p>
+          </div>
+        </section>
+
+        <section className="mb-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
+          <h2 className="mb-4 text-xl font-semibold">
+            Traffic sources
+          </h2>
+          <p className="mb-5 text-sm text-slate-400">
+            Where visitors discovered your business cards.
+          </p>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            {([
+              { key: 'NFC', label: 'NFC taps' },
+              { key: 'QR', label: 'QR scans' },
+              { key: 'DIRECT', label: 'Direct visits' },
+            ] as const).map((source) => {
+              const count = analytics.trafficSources[source.key];
+              const percentage =
+                analytics.totalProfileViews > 0
+                  ? Math.round(
+                      (count / analytics.totalProfileViews) * 100,
+                    )
+                  : 0;
+
+              return (
+                <div
+                  key={source.key}
+                  className="rounded-xl border border-slate-800 bg-slate-950 p-5"
+                >
+                  <p className="text-sm text-slate-400">
+                    {source.label}
+                  </p>
+                  <p className="mt-2 text-3xl font-bold">
+                    {count}
+                  </p>
+                  <p className="mt-1 text-sm text-cyan-400">
+                    {percentage}% of total views
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </section>
 

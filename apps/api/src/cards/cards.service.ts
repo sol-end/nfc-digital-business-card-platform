@@ -102,7 +102,6 @@ export class CardsService {
   }
  
   async findPublic(slug: string, source?: string, viewerId?: string,) {
-    console.log('PUBLIC_CARD_REQUEST_REACHED:', { slug });
     const card = await this.prisma.businessCard.findFirst({
       where: { slug, isActive: true },
       select: {
@@ -138,7 +137,6 @@ export class CardsService {
             source: eventSource,
           },
         });
-        console.log('PROFILE_VIEW_EVENT_RECORDED:', { slug, source: eventSource });
             } catch (error) {
               console.error('Failed to record profile view analytics:', error);
               // Analytics must never prevent a public card from loading.
@@ -149,62 +147,85 @@ export class CardsService {
     return publicCard;  
   } 
   async analytics(ownerId: string) {
-  const cards = await this.prisma.businessCard.findMany({
-    where: { ownerId },
-    select: { id: true, slug: true, fullName: true },
-  });
+    const cards = await this.prisma.businessCard.findMany({
+      where: { ownerId },
+      select: { id: true, slug: true, fullName: true },
+    });
 
-  if (cards.length === 0) {
+    if (cards.length === 0) {
+      return {
+        totalProfileViews: 0,
+        totalLeads: 0,
+        trafficSources: {
+          NFC: 0,
+          QR: 0,
+          DIRECT: 0,
+        },
+        cards: [],
+      };
+    }
+
+    const cardIds = cards.map((card) => card.id);
+
+    const [views, leads, sourceCounts] = await Promise.all([
+      this.prisma.analyticsEvent.groupBy({
+        by: ['cardId'],
+        where: {
+          cardId: { in: cardIds },
+          eventType: AnalyticsEventType.PROFILE_VIEW,
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.lead.groupBy({
+        by: ['cardId'],
+        where: { cardId: { in: cardIds } },
+        _count: { _all: true },
+      }),
+      this.prisma.analyticsEvent.groupBy({
+        by: ['source'],
+        where: {
+          cardId: { in: cardIds },
+          eventType: AnalyticsEventType.PROFILE_VIEW,
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const viewCounts = new Map(
+      views.map((item) => [item.cardId, item._count._all]),
+    );
+
+    const leadCounts = new Map(
+      leads.map((item) => [item.cardId, item._count._all]),
+    );
+
+    const sourceMap = new Map(
+      sourceCounts.map((item) => [item.source, item._count._all]),
+    );
+
+    const results = cards.map((card) => ({
+      slug: card.slug,
+      fullName: card.fullName,
+      profileViews: viewCounts.get(card.id) ?? 0,
+      leads: leadCounts.get(card.id) ?? 0,
+    }));
+
     return {
-      totalProfileViews: 0,
-      totalLeads: 0,
-      cards: [],
+      totalProfileViews: results.reduce(
+        (sum, card) => sum + card.profileViews,
+        0,
+      ),
+      totalLeads: results.reduce(
+        (sum, card) => sum + card.leads,
+        0,
+      ),
+      trafficSources: {
+        NFC: sourceMap.get(LeadSource.NFC) ?? 0,
+        QR: sourceMap.get(LeadSource.QR) ?? 0,
+        DIRECT: sourceMap.get(LeadSource.DIRECT) ?? 0,
+      },
+      cards: results,
     };
   }
 
-  const cardIds = cards.map((card) => card.id);
-
-  const [views, leads] = await Promise.all([
-    this.prisma.analyticsEvent.groupBy({
-      by: ['cardId'],
-      where: {
-        cardId: { in: cardIds },
-        eventType: AnalyticsEventType.PROFILE_VIEW,
-      },
-      _count: { _all: true },
-    }),
-    this.prisma.lead.groupBy({
-      by: ['cardId'],
-      where: { cardId: { in: cardIds } },
-      _count: { _all: true },
-    }),
-  ]);
-
-  const viewCounts = new Map(
-    views.map((item) => [item.cardId, item._count._all]),
-  );
-
-  const leadCounts = new Map(
-    leads.map((item) => [item.cardId, item._count._all]),
-  );
-
-  const results = cards.map((card) => ({
-    slug: card.slug,
-    fullName: card.fullName,
-    profileViews: viewCounts.get(card.id) ?? 0,
-    leads: leadCounts.get(card.id) ?? 0,
-  }));
-
-  return {
-    totalProfileViews: results.reduce(
-      (sum, card) => sum + card.profileViews,
-      0,
-    ),
-    totalLeads: results.reduce(
-      (sum, card) => sum + card.leads,
-      0,
-    ),
-    cards: results,
-  };
-}
 }
