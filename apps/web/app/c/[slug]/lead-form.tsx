@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { useState, type FormEvent } from 'react';
 
 type LeadSource = 'NFC' | 'QR' | 'DIRECT';
 
@@ -18,11 +18,17 @@ const initialForm = {
   websiteConfirm: '',
 };
 
+type FormValues = typeof initialForm;
+
 export default function LeadForm({ slug, source, fullName }: Props) {
   const [form, setForm] = useState(initialForm);
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  function updateField(field: keyof FormValues, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,15 +59,9 @@ export default function LeadForm({ slug, source, fullName }: Props) {
           body: JSON.stringify({
             name: form.name.trim(),
             source,
-            ...(form.email.trim()
-              ? { email: form.email.trim() }
-              : {}),
-            ...(form.phone.trim()
-              ? { phone: form.phone.trim() }
-              : {}),
-            ...(form.message.trim()
-              ? { message: form.message.trim() }
-              : {}),
+            ...(form.email.trim() ? { email: form.email.trim() } : {}),
+            ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+            ...(form.message.trim() ? { message: form.message.trim() } : {}),
             websiteConfirm: form.websiteConfirm,
           }),
         },
@@ -80,9 +80,7 @@ export default function LeadForm({ slug, source, fullName }: Props) {
 
       setForm(initialForm);
       setSuccess(true);
-      setMessage(
-        `Thank you! Your inquiry has been sent to ${fullName}.`,
-      );
+      setMessage(`Thank you! Your inquiry has been sent to ${fullName}.`);
     } catch {
       setMessage('Unable to connect. Please try again.');
     } finally {
@@ -90,29 +88,31 @@ export default function LeadForm({ slug, source, fullName }: Props) {
     }
   }
 
+  const inputClass =
+    'mt-2 w-full rounded-xl border border-white/10 bg-[#0b1220] px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/10';
+
   return (
-    <section className="mt-10 border-t border-slate-700 pt-8">
-      <h2 className="text-2xl font-bold">
-        Send an inquiry to {fullName}
+    <section className="mt-8 border-t border-white/10 pt-8">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-400">
+        Get in touch
+      </p>
+
+      <h2 className="mt-2 text-xl font-bold text-white">
+        Send an inquiry
       </h2>
 
-      <p className="mt-2 text-sm leading-relaxed text-slate-400">
-        Interested in connecting with {fullName}? Use this form to
-        introduce yourself and send a message. Your inquiry and
-        contact details will be delivered to the card owner through
-        their Leads dashboard.
+      <p className="mt-2 text-sm leading-6 text-slate-400">
+        Interested in connecting with {fullName}? Introduce yourself using
+        the form below. Your inquiry will be delivered to the card owner
+        through their Leads dashboard.
       </p>
 
       <form onSubmit={submit} className="mt-6 space-y-4">
-        {/* Hidden honeypot field to help detect basic automated spam. */}
         <div
           aria-hidden="true"
           className="absolute -left-[9999px] h-px w-px overflow-hidden"
         >
-          <label htmlFor="websiteConfirm">
-            Leave this field empty
-          </label>
-
+          <label htmlFor="websiteConfirm">Leave this field empty</label>
           <input
             id="websiteConfirm"
             name="websiteConfirm"
@@ -120,87 +120,63 @@ export default function LeadForm({ slug, source, fullName }: Props) {
             tabIndex={-1}
             autoComplete="off"
             value={form.websiteConfirm}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                websiteConfirm: e.target.value,
-              })
+            onChange={(event) =>
+              updateField('websiteConfirm', event.target.value)
             }
           />
         </div>
 
-        <label className="block text-sm">
-          Your name <span className="text-red-400">*</span>
-
+        <label className="block text-sm font-medium text-slate-300">
+          Your name <span className="text-cyan-400">*</span>
           <input
             required
             maxLength={120}
+            autoComplete="name"
             value={form.name}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                name: e.target.value,
-              })
-            }
-            className="mt-2 w-full rounded-lg bg-slate-800 p-3 text-white"
+            onChange={(event) => updateField('name', event.target.value)}
+            className={inputClass}
             placeholder="Enter your name"
           />
         </label>
 
-        <label className="block text-sm">
-          Your email address
-
+        <label className="block text-sm font-medium text-slate-300">
+          Email address
           <input
             type="email"
             maxLength={254}
+            autoComplete="email"
             value={form.email}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                email: e.target.value,
-              })
-            }
-            className="mt-2 w-full rounded-lg bg-slate-800 p-3 text-white"
+            onChange={(event) => updateField('email', event.target.value)}
+            className={inputClass}
             placeholder="you@example.com"
           />
         </label>
 
-        <label className="block text-sm">
-          Your phone number
-
+        <label className="block text-sm font-medium text-slate-300">
+          Phone number
           <input
             type="tel"
             maxLength={40}
+            autoComplete="tel"
             value={form.phone}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                phone: e.target.value,
-              })
-            }
-            className="mt-2 w-full rounded-lg bg-slate-800 p-3 text-white"
+            onChange={(event) => updateField('phone', event.target.value)}
+            className={inputClass}
             placeholder="Your phone number"
           />
         </label>
 
-        <p className="text-xs text-slate-400">
+        <p className="-mt-1 text-xs text-slate-500">
           Please provide at least one contact method: email or phone.
         </p>
 
-        <label className="block text-sm">
-          Your message
-
+        <label className="block text-sm font-medium text-slate-300">
+          Message
           <textarea
             maxLength={2000}
             rows={4}
             value={form.message}
-            onChange={(e) =>
-              setForm({
-                ...form,
-                message: e.target.value,
-              })
-            }
-            className="mt-2 w-full rounded-lg bg-slate-800 p-3 text-white"
+            onChange={(event) => updateField('message', event.target.value)}
+            className={`${inputClass} resize-y`}
             placeholder={`Write a message to ${fullName}...`}
           />
         </label>
@@ -208,20 +184,20 @@ export default function LeadForm({ slug, source, fullName }: Props) {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-xl bg-cyan-400 p-3 font-bold text-slate-950 disabled:opacity-50"
+          className="w-full rounded-xl bg-white px-5 py-4 text-sm font-bold text-slate-950 transition hover:bg-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {submitting ? 'Sending...' : 'Send inquiry'}
+          {submitting ? 'Sending inquiry...' : 'Send inquiry →'}
         </button>
 
         {message && (
           <p
             role="status"
             aria-live="polite"
-            className={
+            className={`rounded-xl border p-3 text-sm leading-6 ${
               success
-                ? 'text-sm text-green-400'
-                : 'text-sm text-red-400'
-            }
+                ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300'
+                : 'border-red-400/20 bg-red-400/10 text-red-300'
+            }`}
           >
             {message}
           </p>

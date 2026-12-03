@@ -35,6 +35,22 @@ type Analytics = {
   }[];
 };
 
+type Lead = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  message: string | null;
+  status: 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'CONVERTED' | 'LOST';
+  source: 'NFC' | 'QR' | 'DIRECT';
+  createdAt: string;
+  card: {
+    slug: string;
+    fullName: string;
+    company: string | null;
+  };
+};
+
 function validateField(field: FormField, value: string): string | undefined {
   const trimmed = value.trim();
 
@@ -116,6 +132,11 @@ export default function Dashboard() {
     cards: [],
   });
 
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [leadsLoading, setLeadsLoading] = useState(true);
+  const [leadError, setLeadError] = useState('');
+  const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
+
   async function loadCards() {
     const response = await fetch('/api/cards', {
       cache: 'no-store',
@@ -148,10 +169,84 @@ export default function Dashboard() {
     }
   }
 
+  async function loadLeads() {
+    setLeadsLoading(true);
+    setLeadError('');
+
+    try {
+      const response = await fetch('/api/leads', {
+        cache: 'no-store',
+      });
+
+      if (response.status === 401) {
+        router.replace('/');
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error('Unable to retrieve leads.');
+      }
+
+      const result: unknown = await response.json();
+
+      if (!Array.isArray(result)) {
+        throw new Error('Unexpected lead response.');
+      }
+
+      setLeads(result as Lead[]);
+    } catch (error) {
+      setLeadError(
+        error instanceof Error ? error.message : 'Unable to load leads.',
+      );
+    } finally {
+      setLeadsLoading(false);
+    }
+  }
+
+  async function updateLeadStatus(
+    leadId: string,
+    status: Lead['status'],
+  ) {
+    setUpdatingLeadId(leadId);
+    setLeadError('');
+
+    try {
+      const response = await fetch(
+        `/api/leads/${encodeURIComponent(leadId)}/status`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message ?? 'Unable to update lead status.');
+      }
+
+      setLeads((previous) =>
+        previous.map((lead) =>
+          lead.id === leadId ? { ...lead, status } : lead,
+        ),
+      );
+    } catch (error) {
+      setLeadError(
+        error instanceof Error ? error.message : 'Unable to update lead.',
+      );
+      await loadLeads();
+    } finally {
+      setUpdatingLeadId(null);
+    }
+  }
+
   useEffect(() => {
     loadCards()
       .catch(() => setMessage('Unable to connect to the API.'))
       .finally(() => setLoading(false));
+
+    loadLeads();
 
     // Initial load only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -443,6 +538,128 @@ export default function Dashboard() {
                     </p>
                   </div>
                 </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold">Lead management</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Contact details submitted by visitors to your business cards.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={loadLeads}
+              disabled={leadsLoading}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-cyan-400 hover:bg-slate-800 disabled:opacity-50"
+            >
+              {leadsLoading ? 'Refreshing...' : 'Refresh leads'}
+            </button>
+          </div>
+
+          {leadError && (
+            <p role="alert" className="mb-4 rounded-lg bg-red-950/40 p-3 text-sm text-red-300">
+              {leadError}
+            </p>
+          )}
+
+          {leadsLoading ? (
+            <p className="text-slate-400">Loading leads...</p>
+          ) : leads.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-700 p-8 text-center">
+              <p className="font-medium text-slate-300">No leads yet</p>
+              <p className="mt-2 text-sm text-slate-500">
+                Visitor submissions will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {leads.map((lead) => (
+                <article
+                  key={lead.id}
+                  className="rounded-xl border border-slate-800 bg-slate-950 p-5"
+                >
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row">
+                    <div>
+                      <h3 className="text-lg font-semibold text-white">
+                        {lead.name}
+                      </h3>
+                      <p className="mt-1 text-sm text-slate-400">
+                        Submitted for {lead.card.fullName}
+                        {lead.card.company ? ` · ${lead.card.company}` : ''}
+                      </p>
+                    </div>
+
+                    <select
+                      aria-label={`Update status for ${lead.name}`}
+                      value={lead.status}
+                      disabled={updatingLeadId === lead.id}
+                      onChange={(event) =>
+                        updateLeadStatus(
+                          lead.id,
+                          event.target.value as Lead['status'],
+                        )
+                      }
+                      className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-cyan-300 disabled:opacity-50"
+                    >
+                      {(['NEW', 'CONTACTED', 'QUALIFIED', 'CONVERTED', 'LOST'] as const).map(
+                        (status) => (
+                          <option key={status} value={status}>
+                            {status.charAt(0) + status.slice(1).toLowerCase()}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                    {lead.email && (
+                      <a
+                        href={`mailto:${lead.email}`}
+                        className="text-cyan-400 hover:underline"
+                      >
+                        {lead.email}
+                      </a>
+                    )}
+
+                    {lead.phone && (
+                      <a
+                        href={`tel:${lead.phone}`}
+                        className="text-cyan-400 hover:underline"
+                      >
+                        {lead.phone}
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="mt-4 rounded-lg bg-slate-900 p-4">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Visitor message
+                    </p>
+                    <p className="whitespace-pre-wrap break-words text-sm text-slate-200">
+                      {lead.message || 'No message provided.'}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
+                    <span>Source: {lead.source}</span>
+                    <span>
+                      {new Date(lead.createdAt).toLocaleString()}
+                    </span>
+                    <Link
+                      href={`/c/${encodeURIComponent(lead.card.slug)}`}
+                      target="_blank"
+                      className="text-cyan-400 hover:underline"
+                    >
+                      View card
+                    </Link>
+                  </div>
+                </article>
               ))}
             </div>
           )}
