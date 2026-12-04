@@ -249,9 +249,11 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="absolute -bottom-7 -left-7 hidden rounded-2xl border border-white/10 bg-[#13243a] p-4 shadow-xl sm:block">
+            <div className="relative mt-5 w-full max-w-sm rounded-2xl border border-white/10 bg-[#13243a] p-4 shadow-xl sm:mt-6 sm:ml-auto lg:mr-2">
               <div className="text-xs text-slate-400">Your connections</div>
-              <div className="mt-1 text-xl font-bold">One smart platform<span className="text-cyan-400">.</span></div>
+              <div className="mt-1 text-xl font-bold">
+                One smart platform<span className="text-cyan-400">.</span>
+              </div>
             </div>
           </div>
         </div>
