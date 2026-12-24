@@ -19,6 +19,14 @@ const emptyForm = {
 type FormField = keyof typeof emptyForm;
 type FormErrors = Partial<Record<FormField, string>>;
 
+type Subscription = {
+  plan: 'FREE' | 'PRO' | 'BUSINESS';
+  status: string;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+};
+
 type Analytics = {
   totalProfileViews: number;
   totalLeads: number;
@@ -136,6 +144,10 @@ export default function Dashboard() {
   const [leadsLoading, setLeadsLoading] = useState(true);
   const [leadError, setLeadError] = useState('');
   const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(true);
+  const [billingBusy, setBillingBusy] = useState(false);
+  const [billingMessage, setBillingMessage] = useState('');
 
   async function loadCards() {
     const response = await fetch('/api/cards', {
@@ -241,7 +253,91 @@ export default function Dashboard() {
     }
   }
 
+
+  async function loadSubscription() {
+    try {
+      const response = await fetch('/api/billing/subscription', {
+        cache: 'no-store',
+      });
+
+      if (response.status === 401) {
+        router.replace('/');
+        return;
+      }
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message ?? 'Unable to load subscription.');
+      }
+
+      setSubscription(result as Subscription);
+    } catch (error) {
+      setBillingMessage(
+        error instanceof Error ? error.message : 'Unable to load subscription.',
+      );
+    } finally {
+      setSubscriptionLoading(false);
+    }
+  }
+
+  async function startCheckout(
+    plan: 'PRO' | 'BUSINESS',
+    interval: 'month' | 'year',
+  ) {
+    setBillingBusy(true);
+    setBillingMessage('');
+
+    try {
+      const response = await fetch('/api/billing/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan, interval }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || typeof result.url !== 'string') {
+        throw new Error(result.message ?? 'Unable to start checkout.');
+      }
+
+      window.location.assign(result.url);
+    } catch (error) {
+      setBillingMessage(
+        error instanceof Error ? error.message : 'Checkout failed.',
+      );
+      setBillingBusy(false);
+    }
+  }
+
+  async function openBillingPortal() {
+    setBillingBusy(true);
+    setBillingMessage('');
+
+    try {
+      const response = await fetch('/api/billing/portal', {
+        method: 'POST',
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || typeof result.url !== 'string') {
+        throw new Error(result.message ?? 'Unable to open billing portal.');
+      }
+
+      window.location.assign(result.url);
+    } catch (error) {
+      setBillingMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to open billing portal.',
+      );
+      setBillingBusy(false);
+    }
+  }
+
   useEffect(() => {
+    loadSubscription();
     loadCards()
       .catch(() => setMessage('Unable to connect to the API.'))
       .finally(() => setLoading(false));
@@ -437,6 +533,126 @@ export default function Dashboard() {
             Sign out
           </button>
         </header>
+
+
+        <section className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-cyan-400">
+                NFCConnect subscription
+              </p>
+              <h2 className="mt-1 text-2xl font-bold">
+                {subscriptionLoading
+                  ? 'Loading plan...'
+                  : subscription
+                    ? `${subscription.plan} plan`
+                    : 'Subscription unavailable'}
+              </h2>
+              {subscription && (
+                <p className="mt-2 text-sm text-slate-400">
+                  Status: {subscription.status.replaceAll('_', ' ')}
+                </p>
+              )}
+              {subscription?.currentPeriodEnd && (
+                <p className="mt-1 text-sm text-slate-400">
+                  Current period ends: {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                </p>
+              )}
+              {subscription?.cancelAtPeriodEnd && (
+                <p className="mt-2 text-sm text-amber-400">
+                  Scheduled to cancel at the end of this period.
+                </p>
+              )}
+            </div>
+
+            {subscription &&
+              subscription.plan !== 'FREE' &&
+              (['ACTIVE', 'TRIALING', 'PAST_DUE'].includes(subscription.status) ||
+                (subscription.status === 'CANCELED' &&
+                  subscription.currentPeriodEnd &&
+                  new Date(subscription.currentPeriodEnd) > new Date())) && (
+                <button
+                  type="button"
+                  onClick={openBillingPortal}
+                  disabled={billingBusy}
+                  className="rounded-lg border border-cyan-400 px-4 py-2 text-sm font-semibold text-cyan-400 hover:bg-cyan-400/10 disabled:opacity-50"
+                >
+                  {billingBusy ? 'Please wait...' : 'Manage billing'}
+                </button>
+              )}
+          </div>
+
+          {subscription &&
+            (subscription.plan === 'FREE' ||
+              (['CANCELED', 'UNPAID', 'INCOMPLETE', 'INCOMPLETE_EXPIRED'].includes(subscription.status) &&
+                (!subscription.currentPeriodEnd ||
+                  new Date(subscription.currentPeriodEnd) <= new Date()))) && (
+              <div className="mt-6 border-t border-slate-800 pt-5">
+                <h3 className="font-semibold">Upgrade your plan</h3>
+                <p className="mt-1 text-sm text-slate-400">
+                  Choose your preferred plan and billing period.
+                </p>
+
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <div className="rounded-xl border border-slate-700 bg-slate-950 p-5">
+                    <h4 className="text-lg font-bold">Pro</h4>
+                    <p className="mt-2 text-sm text-slate-300">
+                      Unlimited business cards, advanced lead management and analytics.
+                    </p>
+                    <p className="mt-4 text-sm font-semibold">$3/month</p>
+                    <button
+                      type="button"
+                      onClick={() => startCheckout('PRO', 'month')}
+                      disabled={billingBusy}
+                      className="mt-3 w-full rounded-lg bg-cyan-400 px-4 py-2 font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
+                    >
+                      Pro monthly
+                    </button>
+                    <p className="mt-4 text-sm font-semibold">$30/year</p>
+                    <button
+                      type="button"
+                      onClick={() => startCheckout('PRO', 'year')}
+                      disabled={billingBusy}
+                      className="mt-3 w-full rounded-lg border border-cyan-400 px-4 py-2 font-semibold text-cyan-400 hover:bg-cyan-400/10 disabled:opacity-50"
+                    >
+                      Pro yearly
+                    </button>
+                  </div>
+
+                  <div className="rounded-xl border border-cyan-500/50 bg-slate-950 p-5">
+                    <h4 className="text-lg font-bold">Business</h4>
+                    <p className="mt-2 text-sm text-slate-300">
+                      Unlimited cards, advanced lead management and analytics, and multiple team members.
+                    </p>
+                    <p className="mt-4 text-sm font-semibold">$9/month</p>
+                    <button
+                      type="button"
+                      onClick={() => startCheckout('BUSINESS', 'month')}
+                      disabled={billingBusy}
+                      className="mt-3 w-full rounded-lg bg-cyan-400 px-4 py-2 font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
+                    >
+                      Business monthly
+                    </button>
+                    <p className="mt-4 text-sm font-semibold">$90/year</p>
+                    <button
+                      type="button"
+                      onClick={() => startCheckout('BUSINESS', 'year')}
+                      disabled={billingBusy}
+                      className="mt-3 w-full rounded-lg border border-cyan-400 px-4 py-2 font-semibold text-cyan-400 hover:bg-cyan-400/10 disabled:opacity-50"
+                    >
+                      Business yearly
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+          {billingMessage && (
+            <p role="alert" className="mt-4 text-sm text-red-400">
+              {billingMessage}
+            </p>
+          )}
+        </section>
 
         <section className="mb-8 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">

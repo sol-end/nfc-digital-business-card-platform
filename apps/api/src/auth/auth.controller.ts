@@ -65,6 +65,12 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('subscription')
+  subscription(@Req() req: Request & { userId: string }) {
+    return this.auth.getCurrentSubscription(req.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('me')
   me(@Req() req: Request & { userId: string }) {
     return this.auth.getCurrentUser(req.userId);

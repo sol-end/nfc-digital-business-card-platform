@@ -227,3 +227,136 @@ describe('CardsService.analytics', () => {
     expect(prisma.lead.groupBy).not.toHaveBeenCalled();
   });
 });
+
+describe('CardsService subscription limits', () => {
+  let service: CardsService;
+
+  const prisma = {
+    subscription: {
+      findUnique: jest.fn(),
+    },
+    businessCard: {
+      count: jest.fn(),
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      updateMany: jest.fn(),
+    },
+  };
+
+  const cardInput = {
+    slug: 'second-card',
+    fullName: 'Test Owner',
+    email: 'owner@example.com',
+    website: 'https://example.com',
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+
+    prisma.subscription.findUnique.mockResolvedValue({
+      plan: 'FREE',
+      status: 'FREE',
+      currentPeriodEnd: null,
+    });
+
+    prisma.businessCard.count.mockResolvedValue(0);
+    prisma.businessCard.create.mockResolvedValue({
+      id: 'new-card',
+      ...cardInput,
+      ownerId: 'owner-123',
+    });
+
+    prisma.businessCard.findFirst.mockResolvedValue({
+      isActive: false,
+    });
+
+    prisma.businessCard.updateMany.mockResolvedValue({ count: 1 });
+
+    service = new CardsService(prisma as unknown as PrismaService);
+  });
+
+  it('allows a Free user to create their first active card', async () => {
+    const result = await service.create('owner-123', cardInput);
+
+    expect(result.id).toBe('new-card');
+    expect(prisma.businessCard.count).toHaveBeenCalledWith({
+      where: { ownerId: 'owner-123', isActive: true },
+    });
+    expect(prisma.businessCard.create).toHaveBeenCalled();
+  });
+
+  it('blocks a Free user from creating a second active card', async () => {
+    prisma.businessCard.count.mockResolvedValue(1);
+
+    await expect(
+      service.create('owner-123', cardInput),
+    ).rejects.toThrow(
+      'Your Free plan allows one active business card. Upgrade your plan to create more.',
+    );
+
+    expect(prisma.businessCard.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['PRO', 'BUSINESS'])(
+    'allows a user with an active %s subscription to create additional cards',
+    async (plan) => {
+      prisma.subscription.findUnique.mockResolvedValue({
+        plan,
+        status: 'ACTIVE',
+        currentPeriodEnd: null,
+      });
+
+      prisma.businessCard.count.mockResolvedValue(5);
+
+      const result = await service.create('owner-123', cardInput);
+
+      expect(result.id).toBe('new-card');
+      expect(prisma.businessCard.create).toHaveBeenCalled();
+    },
+  );
+
+  it.each(['PRO', 'BUSINESS'])(
+    'applies Free limits to a past-due %s subscription',
+    async (plan) => {
+      prisma.subscription.findUnique.mockResolvedValue({
+        plan,
+        status: 'PAST_DUE',
+        currentPeriodEnd: null,
+      });
+
+      prisma.businessCard.count.mockResolvedValue(1);
+
+      await expect(
+        service.create('owner-123', cardInput),
+      ).rejects.toThrow('Your Free plan allows one active business card');
+
+      expect(prisma.businessCard.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('applies Free limits when a canceled subscription period has expired', async () => {
+    prisma.subscription.findUnique.mockResolvedValue({
+      plan: 'PRO',
+      status: 'CANCELED',
+      currentPeriodEnd: new Date('2020-01-01T00:00:00.000Z'),
+    });
+
+    prisma.businessCard.count.mockResolvedValue(1);
+
+    await expect(
+      service.create('owner-123', cardInput),
+    ).rejects.toThrow('Your Free plan allows one active business card');
+
+    expect(prisma.businessCard.create).not.toHaveBeenCalled();
+  });
+
+  it('blocks reactivation when a Free user already has one active card', async () => {
+    prisma.businessCard.count.mockResolvedValue(1);
+
+    await expect(
+      service.update('owner-123', 'inactive-card', { isActive: true }),
+    ).rejects.toThrow('Your Free plan allows one active business card');
+
+    expect(prisma.businessCard.updateMany).not.toHaveBeenCalled();
+  });
+});

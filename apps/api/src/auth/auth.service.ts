@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../database/prisma.service.js';
+import { Plan, SubscriptionStatus } from '../generated/prisma/client.js';
 
 @Injectable()
 export class AuthService {
@@ -48,6 +49,12 @@ export class AuthService {
           email: normalizedEmail,
           passwordHash,
           name: name.trim(),
+          subscription: {
+            create: {
+              plan: Plan.FREE,
+              status: SubscriptionStatus.FREE,
+            },
+          },
         },
         select: {
           id: true,
@@ -94,6 +101,31 @@ export class AuthService {
       email: user.email,
       name: user.name,
     });
+  }
+
+  async getCurrentSubscription(userId: string) {
+    const subscription = await this.prisma.subscription.findUnique({
+      where: { userId },
+      select: {
+        plan: true,
+        status: true,
+        currentPeriodStart: true,
+        currentPeriodEnd: true,
+        cancelAtPeriodEnd: true,
+      },
+    });
+
+    if (!subscription) {
+      return {
+        plan: Plan.FREE,
+        status: SubscriptionStatus.FREE,
+        currentPeriodStart: null,
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+      };
+    }
+
+    return subscription;
   }
 
   async getCurrentUser(userId: string) {

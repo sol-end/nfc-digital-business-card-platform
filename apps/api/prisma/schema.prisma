@@ -30,6 +30,22 @@ enum AnalyticsEventType {
   LEAD_CREATED
 }
 
+enum Plan {
+  FREE
+  PRO
+  BUSINESS
+}
+
+enum SubscriptionStatus {
+  FREE
+  INCOMPLETE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+}
+
 model User {
   id           String         @id @default(uuid()) @db.Uuid
   email        String         @unique
@@ -38,6 +54,7 @@ model User {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   cards        BusinessCard[]
+  subscription Subscription?
 }
 
 model BusinessCard {
@@ -92,4 +109,30 @@ model AnalyticsEvent {
 
   @@index([cardId, createdAt])
   @@index([eventType, createdAt])
+}
+
+model Subscription {
+  id                   String             @id @default(uuid()) @db.Uuid
+  userId               String             @unique @db.Uuid
+  plan                 Plan               @default(FREE)
+  status               SubscriptionStatus @default(FREE)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  lastStripeEventCreatedAt DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([plan, status])
+}
+model StripeWebhookEvent {
+  id          String   @id
+  eventType   String
+  stripeCreatedAt DateTime
+  processedAt DateTime @default(now())
+
+  @@index([eventType, processedAt])
 }

@@ -5,6 +5,7 @@ import { createObserveModule } from '@nestjs/observe';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { CardsModule } from './cards/cards.module.js';
 import { LeadsModule } from './leads/leads.module.js';
+import { BillingModule } from './billing/billing.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -17,6 +18,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     CardsModule,
     LeadsModule,
+    BillingModule,
 
     ThrottlerModule.forRoot([
       {

@@ -3,6 +3,7 @@ import {
   Injectable,
   ConflictException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import {
@@ -41,7 +42,46 @@ export class CardsService {
     }
   }
 
-  create(ownerId: string, data: CardInput) {
+  private async assertCanCreateCard(ownerId: string) {
+    const [subscription, activeCardCount] = await Promise.all([
+      this.prisma.subscription.findUnique({
+        where: { userId: ownerId },
+        select: {
+          plan: true,
+          status: true,
+          currentPeriodEnd: true,
+        },
+      }),
+      this.prisma.businessCard.count({
+        where: { ownerId, isActive: true },
+      }),
+    ]);
+
+    const paidAccess =
+      subscription?.status === 'ACTIVE' ||
+      subscription?.status === 'TRIALING' ||
+      (
+        subscription?.status === 'CANCELED' &&
+        subscription.currentPeriodEnd !== null &&
+        subscription.currentPeriodEnd !== undefined &&
+        subscription.currentPeriodEnd > new Date()
+      );
+
+    const plan = paidAccess ? subscription?.plan : 'FREE';
+    const cardLimit = plan === 'FREE' ? 1 : Number.POSITIVE_INFINITY;
+
+    if (activeCardCount >= cardLimit) {
+      throw new ForbiddenException(
+        'Your Free plan allows one active business card. Upgrade your plan to create more.',
+      );
+    }
+  }
+
+  async create(ownerId: string, data: CardInput) {
+    if (data.isActive !== false) {
+      await this.assertCanCreateCard(ownerId);
+    }
+
     return this.handleUnique(() =>
       this.prisma.businessCard.create({
         data: { ...data, ownerId },
@@ -74,6 +114,21 @@ export class CardsService {
     data: Partial<CardInput>,
   ) {
     return this.handleUnique(async () => {
+      if (data.isActive === true) {
+        const existingCard = await this.prisma.businessCard.findFirst({
+          where: { id, ownerId },
+          select: { isActive: true },
+        });
+
+        if (!existingCard) {
+          throw new NotFoundException('Card not found');
+        }
+
+        if (!existingCard.isActive) {
+          await this.assertCanCreateCard(ownerId);
+        }
+      }
+
       const result = await this.prisma.businessCard.updateMany({
         where: { id, ownerId },
         data,
