@@ -100,7 +100,7 @@ export class LeadsService {
   list(ownerId: string) {
     return this.prisma.lead.findMany({
       where: {
-        card: { ownerId },
+        card: { ownerId, companyId: null },
       },
       select: {
         id: true,
@@ -132,7 +132,7 @@ export class LeadsService {
     const result = await this.prisma.lead.updateMany({
       where: {
         id: leadId,
-        card: { ownerId },
+        card: { ownerId, companyId: null },
       },
       data: { status },
     });

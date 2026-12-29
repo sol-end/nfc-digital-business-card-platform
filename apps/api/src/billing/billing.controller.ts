@@ -9,7 +9,11 @@ import {
 } from '@nestjs/common';
 import {
   IsIn,
+  IsInt,
   IsString,
+  IsUUID,
+  Max,
+  Min,
 } from 'class-validator';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
@@ -26,6 +30,18 @@ class CheckoutDto {
   interval!: 'month' | 'year';
 }
 
+
+class CompanySeatCheckoutDto {
+  @IsUUID()
+  companyId!: string;
+
+  @IsInt() @Min(1) @Max(1000)
+  quantity!: number;
+
+  @IsString() @IsIn(['month', 'year'])
+  interval!: 'month' | 'year';
+}
+
 @Controller('billing')
 export class BillingController {
   constructor(private readonly billing: BillingService) {}
@@ -39,6 +55,20 @@ export class BillingController {
     return this.billing.createCheckoutSession(
       request.userId,
       dto.plan,
+      dto.interval,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('company-seats')
+  companySeats(
+    @Req() request: Request & { userId: string },
+    @Body() dto: CompanySeatCheckoutDto,
+  ) {
+    return this.billing.createCompanySeatCheckoutSession(
+      request.userId,
+      dto.companyId,
+      dto.quantity,
       dto.interval,
     );
   }

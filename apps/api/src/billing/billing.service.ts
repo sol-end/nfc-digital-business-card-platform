@@ -64,6 +64,78 @@ export class BillingService {
     return priceId;
   }
 
+  private getSeatPriceId(interval: BillingInterval): string {
+    const key = `STRIPE_PRICE_BUSINESS_SEAT_${interval.toUpperCase()}`;
+    const priceId = process.env[key];
+    if (!priceId) {
+      throw new ServiceUnavailableException(`Stripe seat price configuration is missing: ${key}`);
+    }
+    return priceId;
+  }
+
+  async createCompanySeatCheckoutSession(
+    userId: string,
+    companyId: string,
+    quantity: number,
+    interval: BillingInterval,
+  ) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
+      throw new BadRequestException('Seat quantity must be between 1 and 1,000.');
+    }
+    const company = await this.prisma.company.findFirst({
+      where: { id: companyId, ownerId: userId },
+      select: { id: true, stripeCustomerId: true, stripeSeatSubscriptionId: true },
+    });
+    if (!company) throw new BadRequestException('Only the company owner can purchase additional seats.');
+    const baseSubscription = await this.prisma.subscription.findUnique({
+      where: { userId },
+      select: { plan: true, status: true, currentPeriodEnd: true, stripeCustomerId: true },
+    });
+    const businessAccess = baseSubscription?.plan === Plan.BUSINESS && (
+      baseSubscription.status === SubscriptionStatus.ACTIVE ||
+      baseSubscription.status === SubscriptionStatus.TRIALING ||
+      (baseSubscription.status === SubscriptionStatus.CANCELED && !!baseSubscription.currentPeriodEnd && baseSubscription.currentPeriodEnd > new Date())
+    );
+    if (!businessAccess || !baseSubscription?.stripeCustomerId) {
+      throw new BadRequestException('A current Business subscription is required to add company seats.');
+    }
+
+    const stripe = this.stripe;
+    const priceId = this.getSeatPriceId(interval);
+    if (company.stripeSeatSubscriptionId) {
+      const existingSeatSubscription = await stripe.subscriptions.retrieve(company.stripeSeatSubscriptionId);
+      if (['active', 'trialing'].includes(existingSeatSubscription.status)) {
+        const item = existingSeatSubscription.items.data.find((entry) => entry.price.id === priceId);
+        if (!item) throw new BadRequestException('The existing seat subscription uses a different billing interval. Manage it in the billing portal before changing intervals.');
+        const updated = await stripe.subscriptions.update(existingSeatSubscription.id, {
+          items: [{ id: item.id, quantity: (item.quantity ?? 0) + quantity }],
+          proration_behavior: 'create_prorations',
+        });
+        const totalSeats = updated.items.data.reduce((sum, entry) => sum + (entry.quantity ?? 0), 0);
+        await this.prisma.company.update({
+          where: { id: companyId },
+          data: { additionalSeats: totalSeats },
+        });
+        return { updated: true, additionalSeats: totalSeats };
+      }
+    }
+
+    const session = await stripe.checkout.sessions.create({
+      mode: 'subscription',
+      customer: baseSubscription.stripeCustomerId,
+      line_items: [{ price: priceId, quantity }],
+      allow_promotion_codes: true,
+      success_url: `${this.frontendUrl}/dashboard/company?seats=success`,
+      cancel_url: `${this.frontendUrl}/dashboard/company?seats=cancelled`,
+      metadata: { userId, companyId, addonType: 'COMPANY_SEATS', quantity: String(quantity), interval },
+      subscription_data: {
+        metadata: { userId, companyId, addonType: 'COMPANY_SEATS', quantity: String(quantity), interval },
+      },
+    });
+    if (!session.url) throw new ServiceUnavailableException('Stripe did not return a checkout URL.');
+    return { url: session.url };
+  }
+
   async createCheckoutSession(
     userId: string,
     plan: PaidPlan,
@@ -281,6 +353,30 @@ export class BillingService {
     eventCreatedAt: Date,
     db: Prisma.TransactionClient,
   ) {
+    const companyId = subscription.metadata?.companyId;
+    if (companyId && subscription.metadata?.addonType === 'COMPANY_SEATS') {
+      const company = await db.company.findUnique({
+        where: { id: companyId },
+        select: { lastStripeSeatEventCreatedAt: true },
+      });
+      if (!company || (company.lastStripeSeatEventCreatedAt && company.lastStripeSeatEventCreatedAt > eventCreatedAt)) {
+        return;
+      }
+      const active = ['active', 'trialing'].includes(subscription.status);
+      const additionalSeats = active
+        ? subscription.items.data.reduce((sum, item) => sum + (item.quantity ?? 0), 0)
+        : 0;
+      await db.company.update({
+        where: { id: companyId },
+        data: {
+          additionalSeats,
+          stripeSeatSubscriptionId: active ? subscription.id : null,
+          lastStripeSeatEventCreatedAt: eventCreatedAt,
+        },
+      });
+      return;
+    }
+
     const userId = subscription.metadata?.userId;
     const customerId =
       typeof subscription.customer === 'string'

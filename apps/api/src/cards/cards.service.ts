@@ -21,11 +21,13 @@ export type CardInput = {
   email?: string;
   phone?: string;
   website?: string;
+  imageUrl?: string | null;
+  imagePublicId?: string | null;
   isActive?: boolean;
 };
 
 @Injectable()
-export class CardsService { 
+export class CardsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private async handleUnique<T>(operation: () => Promise<T>): Promise<T> {
@@ -53,7 +55,7 @@ export class CardsService {
         },
       }),
       this.prisma.businessCard.count({
-        where: { ownerId, isActive: true },
+        where: { ownerId, companyId: null, isActive: true },
       }),
     ]);
 
@@ -91,14 +93,14 @@ export class CardsService {
 
   list(ownerId: string) {
     return this.prisma.businessCard.findMany({
-      where: { ownerId },
+      where: { ownerId, companyId: null },
       orderBy: { createdAt: 'desc' },
     });
   }
 
   async findOne(ownerId: string, id: string) {
     const card = await this.prisma.businessCard.findFirst({
-      where: { id, ownerId },
+      where: { id, ownerId, companyId: null },
     });
 
     if (!card) {
@@ -116,7 +118,7 @@ export class CardsService {
     return this.handleUnique(async () => {
       if (data.isActive === true) {
         const existingCard = await this.prisma.businessCard.findFirst({
-          where: { id, ownerId },
+          where: { id, ownerId, companyId: null },
           select: { isActive: true },
         });
 
@@ -130,7 +132,7 @@ export class CardsService {
       }
 
       const result = await this.prisma.businessCard.updateMany({
-        where: { id, ownerId },
+        where: { id, ownerId, companyId: null },
         data,
       });
 
@@ -145,7 +147,7 @@ export class CardsService {
   async remove(ownerId: string, id: string) {
     // Soft delete: preserves existing leads and analytics.
     const result = await this.prisma.businessCard.updateMany({
-      where: { id, ownerId },
+      where: { id, ownerId, companyId: null },
       data: { isActive: false },
     });
 
@@ -155,7 +157,7 @@ export class CardsService {
 
     return { success: true };
   }
- 
+
   async findPublic(slug: string, source?: string, viewerId?: string,) {
     const card = await this.prisma.businessCard.findFirst({
       where: { slug, isActive: true },
@@ -168,8 +170,24 @@ export class CardsService {
         email: true,
         phone: true,
         website: true,
+        imageUrl: true,
         id: true,
         ownerId: true,
+        owner: {
+          select: {
+            subscription: { select: { plan: true, status: true, currentPeriodEnd: true } },
+          },
+        },
+        companyWorkspace: {
+          select: {
+            branding: true,
+            owner: {
+              select: {
+                subscription: { select: { plan: true, status: true, currentPeriodEnd: true } },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -182,7 +200,7 @@ export class CardsService {
      : source === 'QR'
       ? LeadSource.QR
       : LeadSource.DIRECT;
-     
+
     if (viewerId !== card.ownerId) {
       try {
         await this.prisma.analyticsEvent.create({
@@ -198,12 +216,59 @@ export class CardsService {
             }
     }
 
-    const { id, ownerId, ...publicCard } = card;
-    return publicCard;  
-  } 
+    const billing = card.companyWorkspace?.owner.subscription ?? card.owner?.subscription;
+    const paidAccess = (billing?.plan === 'PRO' || billing?.plan === 'BUSINESS') && (
+      billing.status === 'ACTIVE' || billing.status === 'TRIALING' ||
+      (billing.status === 'CANCELED' && !!billing.currentPeriodEnd && billing.currentPeriodEnd > new Date())
+    );
+    const rawAccent = card.companyWorkspace?.branding && typeof card.companyWorkspace.branding === 'object'
+      ? (card.companyWorkspace.branding as Record<string, unknown>).accentColor
+      : undefined;
+    const brandAccent = typeof rawAccent === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawAccent)
+      ? rawAccent
+      : '#22d3ee';
+    const rawBackground = card.companyWorkspace?.branding && typeof card.companyWorkspace.branding === 'object'
+      ? (card.companyWorkspace.branding as Record<string, unknown>).backgroundColor
+      : undefined;
+    const brandBackground = typeof rawBackground === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawBackground)
+      ? rawBackground
+      : null;
+    let brandTextColor = 'var(--foreground)';
+    let brandMutedColor = 'var(--muted)';
+    if (brandBackground) {
+      const red = Number.parseInt(brandBackground.slice(1, 3), 16);
+      const green = Number.parseInt(brandBackground.slice(3, 5), 16);
+      const blue = Number.parseInt(brandBackground.slice(5, 7), 16);
+      const luminance = (0.2126 * red) + (0.7152 * green) + (0.0722 * blue);
+      brandTextColor = luminance > 150 ? '#0f172a' : '#f8fafc';
+      brandMutedColor = luminance > 150 ? '#475569' : '#94a3b8';
+    }
+    const rawLogo = card.companyWorkspace?.branding && typeof card.companyWorkspace.branding === 'object'
+      ? (card.companyWorkspace.branding as Record<string, unknown>).logoUrl
+      : undefined;
+    let brandLogoUrl: string | null = null;
+    if (typeof rawLogo === 'string') {
+      try {
+        const logoUrl = new URL(rawLogo);
+        if (logoUrl.protocol === 'https:') brandLogoUrl = logoUrl.toString();
+      } catch { /* Ignore invalid stored logo URLs. */ }
+    }
+    const rawTemplate = card.companyWorkspace?.branding && typeof card.companyWorkspace.branding === 'object'
+      ? (card.companyWorkspace.branding as Record<string, unknown>).template
+      : undefined;
+    const brandTemplate = typeof rawTemplate === 'string' && ['classic', 'minimal', 'bold'].includes(rawTemplate)
+      ? rawTemplate
+      : 'classic';
+    const rawFont = card.companyWorkspace?.branding && typeof card.companyWorkspace.branding === 'object'
+      ? (card.companyWorkspace.branding as Record<string, unknown>).fontFamily
+      : undefined;
+    const brandFontFamily = rawFont === 'serif' ? 'serif' : 'sans';
+    const { id: _id, ownerId: _ownerId, owner: _owner, companyWorkspace: _companyWorkspace, ...publicCard } = card;
+    return { ...publicCard, showWatermark: !paidAccess, brandAccent, brandBackground, brandTextColor, brandMutedColor, brandLogoUrl, brandTemplate, brandFontFamily };
+  }
   async analytics(ownerId: string) {
     const cards = await this.prisma.businessCard.findMany({
-      where: { ownerId },
+      where: { ownerId, companyId: null },
       select: { id: true, slug: true, fullName: true },
     });
 

@@ -135,6 +135,7 @@ export class AuthService {
         id: true,
         email: true,
         name: true,
+        platformRole: true,
         createdAt: true,
       },
     });

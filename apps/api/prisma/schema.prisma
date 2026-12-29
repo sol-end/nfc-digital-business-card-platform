@@ -7,6 +7,38 @@ datasource db {
   provider = "postgresql"
 }
 
+enum CompanyRole {
+  OWNER
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum PlatformRole {
+  USER
+  PLATFORM_ADMIN
+}
+
+enum FeedbackCategory {
+  FEATURE_REQUEST
+  BUG_REPORT
+  GENERAL
+}
+
+enum FeedbackStatus {
+  NEW
+  REVIEWED
+  PLANNED
+  RESOLVED
+}
+
 enum LeadStatus {
   NEW
   CONTACTED
@@ -51,10 +83,15 @@ model User {
   email        String         @unique
   passwordHash String
   name         String
+  platformRole PlatformRole @default(USER)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   cards        BusinessCard[]
   subscription Subscription?
+  memberships CompanyMembership[]
+  ownedCompanies Company[] @relation("CompanyOwner")
+  assignedCards BusinessCard[] @relation("CardAssignee")
+  feedback ProductFeedback[]
 }
 
 model BusinessCard {
@@ -68,15 +105,24 @@ model BusinessCard {
   email       String?
   phone       String?
   website     String?
+  imageUrl    String?
+  imagePublicId String?
+  companyId   String?            @db.Uuid
+  assignedToUserId String?       @db.Uuid
   isActive    Boolean          @default(true)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
   owner       User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  companyWorkspace Company?     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  assignedTo User?             @relation("CardAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
   leads       Lead[]
   events      AnalyticsEvent[]
 
   @@index([ownerId])
+  @@index([companyId])
+  @@index([assignedToUserId])
+  @@index([companyId, assignedToUserId, isActive])
 }
 
 model Lead {
@@ -135,4 +181,77 @@ model StripeWebhookEvent {
   processedAt DateTime @default(now())
 
   @@index([eventType, processedAt])
+}
+
+
+model Company {
+  id                 String              @id @default(uuid()) @db.Uuid
+  name               String
+  slug               String              @unique
+  ownerId            String              @db.Uuid
+  includedSeats      Int                 @default(10)
+  additionalSeats    Int                 @default(0)
+  branding           Json?
+  stripeCustomerId   String?             @unique
+  stripeSubscriptionId String?           @unique
+  stripeSeatSubscriptionId String?       @unique
+  lastStripeSeatEventCreatedAt DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  owner              User                @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships        CompanyMembership[]
+  invitations        CompanyInvitation[]
+  cards              BusinessCard[]
+
+  @@unique([ownerId])
+  @@index([ownerId])
+}
+
+model CompanyMembership {
+  id         String      @id @default(uuid()) @db.Uuid
+  companyId  String      @db.Uuid
+  userId     String      @db.Uuid
+  role       CompanyRole @default(EMPLOYEE)
+  department String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@index([userId, role])
+  @@index([companyId, department])
+}
+
+model CompanyInvitation {
+  id          String           @id @default(uuid()) @db.Uuid
+  companyId   String           @db.Uuid
+  email       String
+  role        CompanyRole      @default(EMPLOYEE)
+  tokenHash   String           @unique
+  status      InvitationStatus @default(PENDING)
+  expiresAt   DateTime
+  invitedById String           @db.Uuid
+  createdAt   DateTime         @default(now())
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, email, status])
+  @@index([email, status])
+  @@index([companyId, status])
+}
+
+
+model ProductFeedback {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  rating    Int
+  category  FeedbackCategory @default(GENERAL)
+  comment   String?
+  status    FeedbackStatus  @default(NEW)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([rating, createdAt])
 }

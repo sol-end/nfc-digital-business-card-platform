@@ -259,3 +259,15 @@ Before deployment:
 The documented platform includes digital business cards, public sharing, QR codes, vCard downloads, lead capture, lead management, and analytics.
 
 NFC tag hardware is not provided by the application. NFC sharing uses compatible devices and tags configured with a public card URL.
+
+## Company workspaces and platform administration (upgrade)
+
+The company layer is tenant-scoped by `Company.id`. `CompanyMembership` joins users to a workspace and assigns `OWNER`, `ADMIN`, `MANAGER`, or `EMPLOYEE`. `CompanyInvitation` stores a SHA-256 hash of a random one-time token; raw tokens are sent through Resend when configured or returned once for manual delivery. Invitations expire after seven days and reserve seat capacity.
+
+Company workspaces require a current Business subscription belonging to the company owner. Ten non-owner seats are included. Additional seats use the separate recurring Stripe prices `STRIPE_PRICE_BUSINESS_SEAT_MONTH` and `STRIPE_PRICE_BUSINESS_SEAT_YEAR`; the Stripe subscription metadata identifies the company seat add-on. The webhook synchronizes purchased quantity into `Company.additionalSeats` and uses event timestamps to reject stale updates.
+
+Company-owned cards set `companyId` and are anchored to the company owner for data retention. `assignedToUserId` identifies the employee using the card. Removing a membership clears the assignee but does not delete the card, leads, or analytics. Personal card CRUD and personal lead queries explicitly exclude company-owned cards.
+
+Role enforcement is performed in `CompaniesService`, not only in React. Owners and admins manage the full workspace. Only owners can assign Admin. Managers see and manage cards/leads assigned within their department; employees see and manage their own assigned card. Company branding is a validated JSON object with a restricted set of fields (accent/background colors, HTTPS logo URL, template, font family, and an employee-editable-field allowlist enforced by the API).
+
+`ProductFeedback` stores 1–5 star feedback, category, comment, and review status. `/platform/*` is protected by `PlatformAdminGuard`, which reads `User.platformRole` from PostgreSQL. A platform owner is provisioned manually; see `PLATFORM_OWNER_SETUP.md`.

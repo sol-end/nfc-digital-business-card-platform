@@ -109,3 +109,19 @@ export async function DELETE(request: NextRequest) {
   response.cookies.delete('nfc_session');
   return response;
 }
+
+
+export async function GET(request: NextRequest) {
+  const token = request.cookies.get('nfc_session')?.value;
+  if (!token) return NextResponse.json({ message: 'Please log in' }, { status: 401 });
+  try {
+    const upstream = await fetch(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    const result = await upstream.json();
+    return NextResponse.json(result, { status: upstream.status, headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ message: 'Session service is unavailable' }, { status: 502 });
+  }
+}

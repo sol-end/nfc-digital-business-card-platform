@@ -1,0 +1,130 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { FeedbackStatus } from '../generated/prisma/client.js';
+import Stripe from 'stripe';
+import { PrismaService } from '../database/prisma.service.js';
+
+@Injectable()
+export class PlatformService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async overview() {
+    const since30Days = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [users, companies, cards, activeCards, leads, analyticsEvents, subscriptions, feedback, rating, feedbackItems, newUsers30d, newCards30d, newLeads30d, profileViews30d, leadStatuses, revenue] = await Promise.all([
+      this.prisma.user.count(),
+      this.prisma.company.count(),
+      this.prisma.businessCard.count(),
+      this.prisma.businessCard.count({ where: { isActive: true } }),
+      this.prisma.lead.count(),
+      this.prisma.analyticsEvent.count(),
+      this.prisma.subscription.groupBy({ by: ['plan', 'status'], _count: { _all: true } }),
+      this.prisma.productFeedback.count(),
+      this.prisma.productFeedback.aggregate({ _avg: { rating: true } }),
+      this.prisma.productFeedback.count({ where: { status: FeedbackStatus.NEW } }),
+      this.prisma.user.count({ where: { createdAt: { gte: since30Days } } }),
+      this.prisma.businessCard.count({ where: { createdAt: { gte: since30Days } } }),
+      this.prisma.lead.count({ where: { createdAt: { gte: since30Days } } }),
+      this.prisma.analyticsEvent.count({ where: { eventType: 'PROFILE_VIEW', createdAt: { gte: since30Days } } }),
+      this.prisma.lead.groupBy({ by: ['status'], _count: { _all: true } }),
+      this.getGrossMrr().catch(() => ({ configured: true, available: false, activeSubscriptions: 0, grossMrrByCurrency: {}, note: 'Stripe revenue data could not be retrieved.' })),
+    ]);
+    return {
+      totals: { users, companies, cards, activeCards, leads, analyticsEvents, feedback },
+      activity30Days: { newUsers: newUsers30d, newCards: newCards30d, newLeads: newLeads30d, profileViews: profileViews30d },
+      leadStatuses: leadStatuses.map((item) => ({ status: item.status, count: item._count._all })),
+      subscriptions: subscriptions.map((item) => ({ plan: item.plan, status: item.status, count: item._count._all })),
+      feedback: { total: feedback, new: feedbackItems, averageRating: rating._avg.rating ?? null },
+      revenue,
+    };
+  }
+
+  private async getGrossMrr() {
+    const secret = process.env.STRIPE_SECRET_KEY;
+    if (!secret) {
+      return { configured: false, available: false, activeSubscriptions: 0, grossMrrByCurrency: {}, note: 'Stripe is not configured.' };
+    }
+    const stripe = new Stripe(secret);
+    const grossMrrByCurrency: Record<string, number> = {};
+    let activeSubscriptions = 0;
+    let hasMore = true;
+    let startingAfter: string | undefined;
+
+    while (hasMore) {
+      const page = await stripe.subscriptions.list({
+        status: 'active',
+        limit: 100,
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+        expand: ['data.items.data.price'],
+      });
+      activeSubscriptions += page.data.length;
+      for (const subscription of page.data) {
+        for (const item of subscription.items.data) {
+          const recurring = item.price.recurring;
+          if (!recurring) continue;
+          const amount = item.price.unit_amount ?? Number(item.price.unit_amount_decimal ?? 0);
+          if (!Number.isFinite(amount) || amount <= 0) continue;
+          const quantity = item.quantity ?? 1;
+          const intervalCount = recurring.interval_count || 1;
+          const monthlyFactor = recurring.interval === 'month'
+            ? 1 / intervalCount
+            : recurring.interval === 'year'
+              ? 1 / (12 * intervalCount)
+              : recurring.interval === 'week'
+                ? 52 / (12 * intervalCount)
+                : 365 / (12 * intervalCount);
+          const currency = item.price.currency.toUpperCase();
+          grossMrrByCurrency[currency] = (grossMrrByCurrency[currency] ?? 0) + (amount * quantity * monthlyFactor) / 100;
+        }
+      }
+      hasMore = page.has_more;
+      startingAfter = page.data.at(-1)?.id;
+      if (hasMore && !startingAfter) break;
+    }
+
+    return {
+      configured: true,
+      available: true,
+      activeSubscriptions,
+      grossMrrByCurrency: Object.fromEntries(Object.entries(grossMrrByCurrency).map(([currency, amount]) => [currency, Number(amount.toFixed(2))])),
+      note: 'Estimated gross monthly recurring run rate from active Stripe subscription price items; excludes tax, discounts, refunds, and one-time invoices.',
+    };
+  }
+
+  async health() {
+    let database: 'healthy' | 'unavailable' = 'healthy';
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch {
+      database = 'unavailable';
+    }
+    return {
+      checkedAt: new Date().toISOString(),
+      database,
+      integrations: {
+        stripe: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
+        cloudinary: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET),
+        invitationEmail: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
+        adsEnabled: process.env.ADS_ENABLED === 'true',
+      },
+    };
+  }
+
+  listFeedback() {
+    return this.prisma.productFeedback.findMany({
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 250,
+    });
+  }
+
+  async deleteFeedback(id: string) {
+    const result = await this.prisma.productFeedback.deleteMany({ where: { id } });
+    if (!result.count) throw new NotFoundException('Feedback item not found');
+    return { success: true };
+  }
+
+  async updateFeedbackStatus(id: string, status: FeedbackStatus) {
+    const result = await this.prisma.productFeedback.updateMany({ where: { id }, data: { status } });
+    if (!result.count) throw new NotFoundException('Feedback item not found');
+    return { success: true };
+  }
+}

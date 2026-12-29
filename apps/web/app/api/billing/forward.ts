@@ -3,7 +3,7 @@ import { API_URL } from '../../../lib/api';
 
 export async function forwardBilling(
   request: NextRequest,
-  endpoint: 'checkout' | 'portal',
+  endpoint: 'checkout' | 'portal' | 'company-seats',
 ) {
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return NextResponse.json(
@@ -22,7 +22,7 @@ export async function forwardBilling(
   }
 
   try {
-    const body = endpoint === 'checkout' ? await request.text() : undefined;
+    const body = endpoint === 'portal' ? undefined : await request.text();
 
     const upstream = await fetch(`${API_URL}/billing/${endpoint}`, {
       method: 'POST',

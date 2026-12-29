@@ -280,7 +280,7 @@ describe('CardsService subscription limits', () => {
 
     expect(result.id).toBe('new-card');
     expect(prisma.businessCard.count).toHaveBeenCalledWith({
-      where: { ownerId: 'owner-123', isActive: true },
+      where: { ownerId: 'owner-123', companyId: null, isActive: true },
     });
     expect(prisma.businessCard.create).toHaveBeenCalled();
   });

@@ -17,6 +17,16 @@
     "lint:web": "npm run lint --workspace=web",
     "lint:api": "npm run lint --workspace=api",
     "test": "npm run test:api",
-    "test:api": "npm run test --workspace=api"
+    "test:api": "npm run test --workspace=api",
+    "migrate:deploy": "npm run migrate:deploy --workspace=api"
+  },
+  "engines": {
+    "node": ">=22.22.3"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@parcel/watcher@2.6.0": true,
+    "@prisma/engines@7.10.1": true,
+    "unrs-resolver@1.12.2": true
   }
 }

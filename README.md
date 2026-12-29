@@ -19,6 +19,11 @@ https://nfc-digital-business-card-platform-teal.vercel.app
 - Track profile views and contact interactions.
 - Analyze NFC, QR, and direct traffic sources.
 - Use a responsive dashboard on desktop and mobile.
+- Manage company workspaces, team roles, invitations, employee cards, and company leads (Business plan).
+- Start with 10 included employee seats and purchase additional recurring seat allocations through Stripe.
+- Collect 1–5 star customer feedback and manage the review queue from the protected platform-owner dashboard.
+- Switch between dark and light themes; free cards show NFCConnect branding while paid cards are watermark-free.
+- Optional AdSense slot preparation is included and disabled by default.
 
 ## Technology
 
@@ -41,14 +46,18 @@ https://nfc-digital-business-card-platform-teal.vercel.app
 
 - [User Guide](docs/USER_GUIDE.md)
 - [Technical Documentation](docs/TECHNICAL_DOCUMENTATION.md)
+- [Upgrade Notes](docs/UPGRADE_NOTES.md)
+- [Platform Owner Setup](docs/PLATFORM_OWNER_SETUP.md)
+- [Feature Tracker](docs/FEATURE_TRACKER.md)
+- [Deployment Upgrade Guide](docs/DEPLOYMENT_UPGRADE.md)
 
 ## Installation
 
-Install project dependencies from the repository root:
+Use Node.js 22.22.3 or newer (see `.nvmrc`). Install project dependencies from the repository root:
 
     npm install
 
-Configure the required environment variables before running the applications. Never commit credentials or secrets.
+Copy `apps/api/.env.example` to `apps/api/.env` and `apps/web/.env.example` to `apps/web/.env.local`, then set the required variables. The root `.env.example` is a consolidated reference. Stripe seat price IDs are required only when enabling additional company seats. AdSense is disabled by default. Never commit credentials or secrets.
 
 ## Production builds
 

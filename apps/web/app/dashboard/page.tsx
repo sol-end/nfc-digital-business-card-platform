@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { BusinessCard } from '../../lib/api';
+import CardImageManager from './CardImageManager';
 
 const emptyForm = {
   slug: '',
@@ -122,6 +123,7 @@ export default function Dashboard() {
   const router = useRouter();
 
   const [cards, setCards] = useState<BusinessCard[]>([]);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
@@ -337,6 +339,10 @@ export default function Dashboard() {
   }
 
   useEffect(() => {
+    fetch('/api/session', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((user) => setIsPlatformAdmin(user?.platformRole === 'PLATFORM_ADMIN'))
+      .catch(() => setIsPlatformAdmin(false));
     loadSubscription();
     loadCards()
       .catch(() => setMessage('Unable to connect to the API.'))
@@ -529,9 +535,14 @@ export default function Dashboard() {
         <header className="mb-10 flex items-center justify-between">
           <h1 className="text-3xl font-bold">Your dashboard</h1>
 
-          <button onClick={logout} className="text-cyan-400">
-            Sign out
-          </button>
+          <div className="flex items-center gap-5">
+            <Link href="/dashboard/company" className="text-sm font-semibold text-teal-300 hover:text-teal-200">Company workspace →</Link>
+            <Link href="/dashboard/feedback" className="text-sm font-semibold text-teal-300 hover:text-teal-200">Feedback</Link>
+            {isPlatformAdmin && <Link href="/platform" className="text-sm font-semibold text-amber-300 hover:text-amber-200">Platform owner →</Link>}
+            <button onClick={logout} className="text-cyan-400">
+              Sign out
+            </button>
+          </div>
         </header>
 
 
@@ -1049,6 +1060,10 @@ export default function Dashboard() {
                       <h3 className="text-xl font-semibold">
                         {card.fullName}
                       </h3>
+                      <CardImageManager
+                        cardId={card.id}
+                        initialImageUrl={card.imageUrl ?? null}
+                      />
                       <p className="text-slate-400">
                         {card.jobTitle} {card.company && `· ${card.company}`}
                       </p>

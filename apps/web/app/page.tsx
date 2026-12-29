@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -52,6 +52,13 @@ export default function Home() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (mode === 'login') {
+      emailInputRef.current?.focus();
+    }
+  }, [mode]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,7 +125,8 @@ export default function Home() {
             <button
               onClick={() => {
                 switchMode('login');
-                document.getElementById('get-started')?.scrollIntoView({ behavior: 'smooth' });
+                document.getElementById('auth-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                emailInputRef.current?.focus({ preventScroll: true });
               }}
               className="hidden rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/5 sm:block"
             >
@@ -345,7 +353,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="rounded-3xl border border-white/10 bg-[#101e30] p-7 shadow-2xl shadow-black/20 sm:p-9">
+          <div id="auth-form" className="rounded-3xl border border-white/10 bg-[#101e30] p-7 shadow-2xl shadow-black/20 sm:p-9">
             <div className="mb-7 flex gap-2 rounded-xl bg-[#091522] p-1">
               <button
                 type="button"
@@ -400,6 +408,8 @@ export default function Home() {
                 Email address
                 <input
                   type="email"
+                  name="email"
+                  ref={emailInputRef}
                   required
                   autoComplete="email"
                   value={email}
@@ -413,6 +423,7 @@ export default function Home() {
                 Password
                 <input
                   type="password"
+                  name="password"
                   required
                   minLength={mode === 'register' ? 12 : 1}
                   maxLength={128}
