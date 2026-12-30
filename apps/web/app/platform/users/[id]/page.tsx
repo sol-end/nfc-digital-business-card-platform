@@ -57,10 +57,35 @@ export default function PlatformUserDetailPage({
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [role, setRole] = useState<"USER" | "PLATFORM_ADMIN">("USER");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [sessionVerified, setSessionVerified] = useState(false);
 
   useEffect(() => {
     void params.then((value) => setId(value.id));
   }, [params]);
+
+  // Verify the signed-in account before enabling any platform-role changes.
+  // If identity cannot be verified, keep role controls disabled (fail closed).
+  useEffect(() => {
+    let active = true;
+    fetch("/api/session", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to verify the current session");
+        return response.json();
+      })
+      .then((data) => {
+        if (active && typeof data.id === "string") {
+          setCurrentUserId(data.id);
+          setSessionVerified(true);
+        }
+      })
+      .catch(() => {
+        if (active) setSessionVerified(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadUser = useCallback(async () => {
     if (!id) return;
@@ -168,6 +193,22 @@ export default function PlatformUserDetailPage({
         )}
         {user && (
           <>
+            {sessionVerified && currentUserId === user.id && (
+              <p
+                role="status"
+                className="mt-6 rounded-lg border border-amber-400/30 bg-amber-950/20 p-3 text-sm text-amber-200"
+              >
+                You cannot change your own platform administrator role. Another platform administrator must make this change.
+              </p>
+            )}
+            {!sessionVerified && (
+              <p
+                role="status"
+                className="mt-6 rounded-lg border border-amber-400/30 bg-amber-950/20 p-3 text-sm text-amber-200"
+              >
+                Verifying your administrator session. Role changes remain disabled until your identity is verified.
+              </p>
+            )}
             <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h1 className="text-3xl font-semibold">{user.name}</h1>
@@ -196,8 +237,8 @@ export default function PlatformUserDetailPage({
                       onChange={(e) =>
                         setRole(e.target.value as "USER" | "PLATFORM_ADMIN")
                       }
-                      disabled={saving}
-                      className="min-h-11 rounded-lg border border-white/15 bg-slate-950 px-3 text-sm text-white"
+                      disabled={saving || !sessionVerified || currentUserId === user.id}
+                      className="min-h-11 rounded-lg border border-white/15 bg-slate-950 px-3 text-sm text-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <option value="USER">User</option>
                       <option value="PLATFORM_ADMIN">
@@ -206,7 +247,7 @@ export default function PlatformUserDetailPage({
                     </select>
                     <button
                       onClick={saveRole}
-                      disabled={saving || role === user.platformRole}
+                      disabled={saving || !sessionVerified || currentUserId === user.id || role === user.platformRole}
                       className="min-h-11 rounded-lg bg-teal-500 px-4 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Save role
