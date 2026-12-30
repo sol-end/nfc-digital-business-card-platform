@@ -16,6 +16,7 @@ This tracker distinguishes source implementation from verification and from foll
 | Company leads and analytics | In source | Verify role-scoped results and status changes |
 | Company branding | In source | Verify logo URL, colors, templates, and typography on real cards |
 | Platform owner dashboard | In source | Promote initial owner and verify forbidden access for normal users |
+| Platform user management | In source: role promotion/demotion and account suspension/reactivation with safeguards | Apply `20261229010000_add_user_suspension`; test sign-in and existing-session blocking, self-demotion protection, and last-admin protection |
 | Customer ratings/comments workflow | In source | Submit ratings and review status transitions |
 | Free watermark / paid no-watermark | In source | Verify all plan/status edge cases |
 | AdSense component | Prepared, disabled | Enable only after AdSense approval and valid client/slot IDs |

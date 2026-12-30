@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   ConflictException,
@@ -16,11 +15,7 @@ export class AuthService {
     private readonly jwt: JwtService,
   ) {}
 
-  private async issueToken(user: {
-    id: string;
-    email: string;
-    name: string;
-  }) {
+  private async issueToken(user: { id: string; email: string; name: string }) {
     return {
       accessToken: await this.jwt.signAsync({
         sub: user.id,
@@ -87,10 +82,13 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const valid = await bcrypt.compare(
-      password,
-      user.passwordHash,
-    );
+    if (user.isSuspended) {
+      throw new UnauthorizedException(
+        'This account is suspended. Please contact support.',
+      );
+    }
+
+    const valid = await bcrypt.compare(password, user.passwordHash);
 
     if (!valid) {
       throw new UnauthorizedException('Invalid credentials');

@@ -44,6 +44,6 @@ npm run build:web
 npm test
 ```
 
-The migration is additive. It adds company workspace, role, invitation, seat-allocation, platform role, and feedback tables/columns. Existing personal cards, leads, analytics, and subscriptions are not dropped.
+The migrations are additive. The latest user-management migration adds `User.isSuspended` with a default of `false`; existing accounts remain active. Platform user controls can change a user role and suspend/reactivate a regular account. Suspended users are blocked at sign-in and on every authenticated API request. Platform administrator accounts cannot be suspended, an administrator cannot remove their own administrator access, and at least one platform administrator must remain. Existing personal cards, leads, analytics, and subscriptions are not dropped.
 
 After deployment, promote the initial platform owner using `PLATFORM_OWNER_SETUP.md`. Then test a Business owner, Admin, Department Manager, and Employee account. Verify the seat add-on with Stripe test mode and confirm webhook events update the company allocation.

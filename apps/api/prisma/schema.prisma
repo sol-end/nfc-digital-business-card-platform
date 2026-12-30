@@ -84,6 +84,7 @@ model User {
   passwordHash String
   name         String
   platformRole PlatformRole @default(USER)
+  isSuspended  Boolean        @default(false)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   cards        BusinessCard[]
