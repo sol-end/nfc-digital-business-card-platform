@@ -27,7 +27,7 @@ export type CardInput = {
 };
 
 @Injectable()
-export class CardsService {
+export class CardsService { 
   constructor(private readonly prisma: PrismaService) {}
 
   private async handleUnique<T>(operation: () => Promise<T>): Promise<T> {
@@ -157,7 +157,7 @@ export class CardsService {
 
     return { success: true };
   }
-
+ 
   async findPublic(slug: string, source?: string, viewerId?: string,) {
     const card = await this.prisma.businessCard.findFirst({
       where: { slug, isActive: true },
@@ -200,7 +200,7 @@ export class CardsService {
      : source === 'QR'
       ? LeadSource.QR
       : LeadSource.DIRECT;
-
+     
     if (viewerId !== card.ownerId) {
       try {
         await this.prisma.analyticsEvent.create({
@@ -264,8 +264,8 @@ export class CardsService {
       : undefined;
     const brandFontFamily = rawFont === 'serif' ? 'serif' : 'sans';
     const { id: _id, ownerId: _ownerId, owner: _owner, companyWorkspace: _companyWorkspace, ...publicCard } = card;
-    return { ...publicCard, showWatermark: !paidAccess, brandAccent, brandBackground, brandTextColor, brandMutedColor, brandLogoUrl, brandTemplate, brandFontFamily };
-  }
+    return { ...publicCard, showWatermark: !paidAccess, brandAccent, brandBackground, brandTextColor, brandMutedColor, brandLogoUrl, brandTemplate, brandFontFamily };  
+  } 
   async analytics(ownerId: string) {
     const cards = await this.prisma.businessCard.findMany({
       where: { ownerId, companyId: null },

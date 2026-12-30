@@ -72,7 +72,13 @@ export default function PlatformDashboard() {
         {overview && <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[
             ['Registered users', overview.totals.users], ['Company workspaces', overview.totals.companies], ['Total digital cards', overview.totals.cards], ['Active digital cards', overview.totals.activeCards], ['Captured leads', overview.totals.leads], ['Analytics events', overview.totals.analyticsEvents], ['Feedback submissions', overview.totals.feedback],
-          ].map(([label, value]) => <div key={label} className="rounded-2xl border border-white/10 bg-slate-900 p-5"><p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</p><p className="mt-2 text-3xl font-semibold">{value}</p></div>)}</div>
+          ].map(([label, value]) => {
+            const href = label === 'Registered users' ? '/platform/users' : label === 'Company workspaces' ? '/platform/companies' : null;
+            const content = <><p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</p><p className="mt-2 text-3xl font-semibold">{value}</p>{href && <p className="mt-2 text-xs text-teal-300">View all →</p>}</>;
+            return href
+              ? <Link key={label} href={href} className="rounded-2xl border border-white/10 bg-slate-900 p-5 transition hover:border-teal-400/50 hover:bg-slate-800">{content}</Link>
+              : <div key={label} className="rounded-2xl border border-white/10 bg-slate-900 p-5">{content}</div>;
+          })}</div>
           {health && <section className="mt-6 rounded-2xl border border-white/10 bg-slate-900 p-6"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">System health and integrations</h2><span className="text-xs text-slate-500">Checked {new Date(health.checkedAt).toLocaleTimeString()}</span></div><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{[
             { label: 'Database', active: health.database === 'healthy' },
             { label: 'Stripe keys', active: health.integrations.stripe },

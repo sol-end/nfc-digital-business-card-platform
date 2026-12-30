@@ -108,6 +108,110 @@ export class PlatformService {
     };
   }
 
+
+  async listUsers(search = '') {
+    const term = search.trim();
+    return this.prisma.user.findMany({
+      where: term ? {
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { email: { contains: term, mode: 'insensitive' } },
+        ],
+      } : {},
+      select: {
+        id: true, name: true, email: true, platformRole: true, createdAt: true,
+        subscription: { select: { plan: true, status: true, currentPeriodEnd: true } },
+        _count: { select: { cards: true, memberships: true, ownedCompanies: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 250,
+    });
+  }
+
+  async getUser(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true, name: true, email: true, platformRole: true, createdAt: true, updatedAt: true,
+        subscription: {
+          select: { plan: true, status: true, currentPeriodStart: true, currentPeriodEnd: true, cancelAtPeriodEnd: true },
+        },
+        cards: {
+          select: { id: true, slug: true, fullName: true, isActive: true, companyId: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+        },
+        memberships: {
+          select: {
+            id: true, role: true, department: true, createdAt: true,
+            company: { select: { id: true, name: true, slug: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+        ownedCompanies: {
+          select: { id: true, name: true, slug: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return user;
+  }
+
+  async listCompanies(search = '') {
+    const term = search.trim();
+    return this.prisma.company.findMany({
+      where: term ? {
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { slug: { contains: term, mode: 'insensitive' } },
+          { owner: { name: { contains: term, mode: 'insensitive' } } },
+          { owner: { email: { contains: term, mode: 'insensitive' } } },
+        ],
+      } : {},
+      select: {
+        id: true, name: true, slug: true, includedSeats: true, additionalSeats: true, createdAt: true,
+        owner: { select: { id: true, name: true, email: true, subscription: { select: { plan: true, status: true } } } },
+        _count: { select: { memberships: true, cards: true, invitations: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 250,
+    });
+  }
+
+  async getCompany(id: string) {
+    const company = await this.prisma.company.findUnique({
+      where: { id },
+      select: {
+        id: true, name: true, slug: true, includedSeats: true, additionalSeats: true,
+        branding: true, createdAt: true, updatedAt: true,
+        owner: {
+          select: { id: true, name: true, email: true,
+            subscription: { select: { plan: true, status: true, currentPeriodEnd: true } },
+          },
+        },
+        memberships: {
+          select: {
+            id: true, role: true, department: true, createdAt: true,
+            user: { select: { id: true, name: true, email: true, platformRole: true } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+        invitations: {
+          select: { id: true, email: true, role: true, status: true, expiresAt: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+        },
+        cards: {
+          select: { id: true, slug: true, fullName: true, isActive: true, owner: { select: { id: true, name: true, email: true } } },
+          orderBy: { createdAt: 'desc' },
+          take: 250,
+        },
+      },
+    });
+    if (!company) throw new NotFoundException('Company not found');
+    return company;
+  }
+
   listFeedback() {
     return this.prisma.productFeedback.findMany({
       include: { user: { select: { id: true, name: true, email: true } } },

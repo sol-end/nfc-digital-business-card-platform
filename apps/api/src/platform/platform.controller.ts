@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, UseGuards, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Query, UseGuards, ValidationPipe } from '@nestjs/common';
 import { IsEnum } from 'class-validator';
 import { FeedbackStatus } from '../generated/prisma/client.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
@@ -21,6 +21,18 @@ export class PlatformController {
 
   @Get('health')
   health() { return this.platform.health(); }
+
+  @Get('users')
+  users(@Query('search') search = '') { return this.platform.listUsers(search); }
+
+  @Get('users/:id')
+  user(@Param('id') id: string) { return this.platform.getUser(id); }
+
+  @Get('companies')
+  companies(@Query('search') search = '') { return this.platform.listCompanies(search); }
+
+  @Get('companies/:id')
+  company(@Param('id') id: string) { return this.platform.getCompany(id); }
 
   @Get('feedback')
   feedback() { return this.platform.listFeedback(); }

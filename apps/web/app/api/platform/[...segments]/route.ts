@@ -13,7 +13,7 @@ async function forward(request: NextRequest, context: RouteContext) {
   const { segments } = await context.params;
   const path = segments.map((part) => encodeURIComponent(part)).join('/');
   try {
-    const upstream = await fetch(`${API_URL}/platform/${path}`, {
+    const upstream = await fetch(`${API_URL}/platform/${path}${request.nextUrl.search}`, {
       method,
       headers: { Authorization: `Bearer ${token}`, ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}) },
       ...(method !== 'GET' ? { body: await request.text() } : {}), cache: 'no-store',
