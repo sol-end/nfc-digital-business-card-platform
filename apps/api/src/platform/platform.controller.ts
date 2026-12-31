@@ -45,6 +45,11 @@ export class PlatformController {
     return this.platform.overview();
   }
 
+  @Get('financial-report')
+  financialReport(@Query('days') days = '30') {
+    return this.platform.getFinancialReport(days);
+  }
+
   @Get('health')
   health() {
     return this.platform.health();

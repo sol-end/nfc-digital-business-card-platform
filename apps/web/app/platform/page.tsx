@@ -17,6 +17,49 @@ type FeedbackItem = {
   user: { name: string; email: string };
 };
 
+type FinancialTotals = {
+  payments: number;
+  refunds: number;
+  fees: number;
+  net: number;
+  paymentCount: number;
+  refundCount: number;
+};
+
+type FinancialTransaction = {
+  id: string;
+  type: string;
+  description: string | null;
+  currency: string;
+  amount: number;
+  fee: number;
+  net: number;
+  createdAt: string;
+  status: string;
+};
+
+type FinancialReport = {
+  mode: 'test' | 'blocked';
+  available: boolean;
+  days?: number;
+  startDate?: string;
+  endDate?: string;
+  totalTransactions?: number;
+  displayedTransactions?: number;
+  totalsByCurrency: Record<string, FinancialTotals>;
+  transactions: FinancialTransaction[];
+  note: string;
+};
+
+function formatStripeMoney(amount: number, currency: string) {
+  const formatter = new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: currency.toUpperCase(),
+  });
+  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
+  return formatter.format(amount / (10 ** digits));
+}
+
 async function parse(response: Response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || 'Unable to load platform data.');
@@ -29,6 +72,10 @@ export default function PlatformDashboard() {
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [financialReport, setFinancialReport] = useState<FinancialReport | null>(null);
+  const [financialDays, setFinancialDays] = useState<7 | 30 | 90>(30);
+  const [financialLoading, setFinancialLoading] = useState(false);
+  const [financialError, setFinancialError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -42,6 +89,30 @@ export default function PlatformDashboard() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  const loadFinancialReport = useCallback(async (days: number) => {
+    setFinancialLoading(true);
+    setFinancialError('');
+
+    try {
+      const report = await parse(
+        await fetch(`/api/platform/financial-report?days=${days}`, {
+          cache: 'no-store',
+        })
+      );
+      setFinancialReport(report);
+    } catch (err) {
+      setFinancialError(
+        err instanceof Error ? err.message : 'Unable to load Stripe financial report.'
+      );
+    } finally {
+      setFinancialLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadFinancialReport(financialDays);
+  }, [financialDays, loadFinancialReport]);
 
   async function updateStatus(id: string, status: string) {
     setBusyId(id); setError('');
@@ -92,6 +163,157 @@ export default function PlatformDashboard() {
           ].map(([label, value]) => <div key={label} className="rounded-xl bg-slate-950 p-4"><p className="text-xs text-slate-400">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p></div>)}</div><div className="mt-5 flex flex-wrap gap-2">{overview.leadStatuses.map((item) => <span key={item.status} className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-slate-300">{item.status}: {item.count}</span>)}</div></section>
 
           <section className="mt-6 rounded-2xl border border-white/10 bg-slate-900 p-6"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Recurring revenue estimate</h2><span className="text-xs text-slate-500">{overview.revenue.activeSubscriptions} active Stripe subscriptions</span></div>{!overview.revenue.available ? <p className="mt-3 text-sm text-slate-400">{overview.revenue.note}</p> : <><div className="mt-4 flex flex-wrap gap-3">{Object.entries(overview.revenue.grossMrrByCurrency).length === 0 ? <p className="text-sm text-slate-400">No active recurring price items found.</p> : Object.entries(overview.revenue.grossMrrByCurrency).map(([currency, amount]) => <div key={currency} className="min-w-40 rounded-xl bg-slate-950 p-4"><p className="text-xs text-slate-400">Gross MRR · {currency}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{amount.toLocaleString(undefined, { style: 'currency', currency })}</p></div>)}</div><p className="mt-3 text-xs text-slate-500">{overview.revenue.note}</p></>}</section>
+
+          <section className="mt-6 rounded-2xl border border-teal-400/30 bg-slate-900 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-semibold">Stripe financial report</h2>
+                  <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold tracking-wider text-amber-300">
+                    STRIPE TEST MODE
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-slate-400">
+                  Actual payments, refunds, processing fees, and net amounts from Stripe test transactions.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={financialDays}
+                  onChange={(e) => setFinancialDays(Number(e.target.value) as 7 | 30 | 90)}
+                  className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm"
+                  aria-label="Financial report period"
+                >
+                  <option value={7}>Last 7 days</option>
+                  <option value={30}>Last 30 days</option>
+                  <option value={90}>Last 90 days</option>
+                </select>
+                <button
+                  onClick={() => void loadFinancialReport(financialDays)}
+                  disabled={financialLoading}
+                  className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/5 disabled:opacity-50"
+                >
+                  {financialLoading ? 'Loading...' : 'Refresh'}
+                </button>
+              </div>
+            </div>
+
+            {financialError && (
+              <p className="mt-4 rounded-lg border border-rose-300/30 bg-rose-300/10 p-3 text-sm text-rose-200">
+                {financialError}
+              </p>
+            )}
+
+            {financialLoading && !financialReport && (
+              <p className="mt-5 text-sm text-slate-400">Loading Stripe test transactions...</p>
+            )}
+
+            {financialReport && !financialReport.available && (
+              <p className="mt-5 rounded-xl bg-slate-950 p-4 text-sm text-slate-300">
+                {financialReport.note}
+              </p>
+            )}
+
+            {financialReport?.available && (
+              <>
+                <p className="mt-4 text-xs text-slate-500">
+                  Period: {financialReport.startDate ? new Date(financialReport.startDate).toLocaleDateString() : '—'}
+                  {' – '}
+                  {financialReport.endDate ? new Date(financialReport.endDate).toLocaleDateString() : '—'}
+                  {' · '}
+                  {financialReport.totalTransactions ?? 0} transactions
+                </p>
+
+                {Object.entries(financialReport.totalsByCurrency).length === 0 ? (
+                  <p className="mt-4 rounded-xl bg-slate-950 p-4 text-sm text-slate-400">
+                    No payment or refund transactions were found for this period.
+                  </p>
+                ) : (
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {Object.entries(financialReport.totalsByCurrency).map(([currency, totals]) => (
+                      <div key={currency} className="contents">
+                        <div className="rounded-xl bg-slate-950 p-4">
+                          <p className="text-xs text-slate-400">Payments · {currency.toUpperCase()}</p>
+                          <p className="mt-2 text-xl font-semibold tabular-nums">
+                            {formatStripeMoney(totals.payments, currency)}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500">{totals.paymentCount} payments</p>
+                        </div>
+                        <div className="rounded-xl bg-slate-950 p-4">
+                          <p className="text-xs text-slate-400">Refunds · {currency.toUpperCase()}</p>
+                          <p className="mt-2 text-xl font-semibold tabular-nums">
+                            {formatStripeMoney(totals.refunds, currency)}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500">{totals.refundCount} refunds</p>
+                        </div>
+                        <div className="rounded-xl bg-slate-950 p-4">
+                          <p className="text-xs text-slate-400">Processing fees · {currency.toUpperCase()}</p>
+                          <p className="mt-2 text-xl font-semibold tabular-nums">
+                            {formatStripeMoney(totals.fees, currency)}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-teal-400/20 bg-teal-400/5 p-4">
+                          <p className="text-xs text-teal-200">Net · {currency.toUpperCase()}</p>
+                          <p className="mt-2 text-xl font-semibold tabular-nums text-teal-200">
+                            {formatStripeMoney(totals.net, currency)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-6">
+                  <h3 className="text-sm font-semibold">Transaction history</h3>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[760px] text-left text-xs">
+                      <thead className="text-slate-400">
+                        <tr className="border-b border-white/10">
+                          <th className="px-3 py-3">Date</th>
+                          <th className="px-3 py-3">Type</th>
+                          <th className="px-3 py-3">Description</th>
+                          <th className="px-3 py-3">Amount</th>
+                          <th className="px-3 py-3">Fee</th>
+                          <th className="px-3 py-3">Net</th>
+                          <th className="px-3 py-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {financialReport.transactions.map((item) => (
+                          <tr key={item.id} className="border-b border-white/5 text-slate-300">
+                            <td className="whitespace-nowrap px-3 py-3">
+                              {new Date(item.createdAt).toLocaleString()}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3">{item.type.replaceAll('_', ' ')}</td>
+                            <td className="max-w-48 truncate px-3 py-3">{item.description || '—'}</td>
+                            <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                              {formatStripeMoney(item.amount, item.currency)}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                              {formatStripeMoney(item.fee, item.currency)}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                              {formatStripeMoney(item.net, item.currency)}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3">{item.status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {financialReport.transactions.length === 0 && (
+                      <p className="py-5 text-sm text-slate-400">No transactions to display.</p>
+                    )}
+                  </div>
+                  {(financialReport.totalTransactions ?? 0) > (financialReport.displayedTransactions ?? 0) && (
+                    <p className="mt-3 text-xs text-slate-500">
+                      Showing the first {financialReport.displayedTransactions} transactions. Totals include all transactions in the selected period.
+                    </p>
+                  )}
+                </div>
+                <p className="mt-4 text-xs text-slate-500">{financialReport.note}</p>
+              </>
+            )}
+          </section>
 
           <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1fr]">
             <section className="rounded-2xl border border-white/10 bg-slate-900 p-6"><h2 className="text-lg font-semibold">Subscription distribution</h2><div className="mt-4 space-y-3">{overview.subscriptions.length === 0 ? <p className="text-sm text-slate-400">No subscription records yet.</p> : overview.subscriptions.map((item) => <div key={`${item.plan}-${item.status}`} className="flex items-center justify-between border-b border-white/10 pb-3 text-sm"><div><p className="font-semibold">{item.plan}</p><p className="text-xs text-slate-500">{item.status.replaceAll('_',' ')}</p></div><span className="text-lg font-semibold tabular-nums">{item.count}</span></div>)}</div><p className="mt-4 text-xs text-slate-500">Subscription counts are live database records. Gross MRR is an estimate from active Stripe price items; it is not net collected revenue.</p></section>

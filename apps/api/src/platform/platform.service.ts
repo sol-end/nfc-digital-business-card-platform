@@ -166,6 +166,143 @@ export class PlatformService {
     };
   }
 
+  async getFinancialReport(daysInput = '30') {
+    const days = Number(daysInput);
+    if (![7, 30, 90].includes(days)) {
+      throw new BadRequestException('Period must be 7, 30, or 90 days.');
+    }
+
+    const secret = process.env.STRIPE_SECRET_KEY;
+    if (!secret) {
+      return {
+        mode: 'test',
+        available: false,
+        note: 'Stripe test-mode key is not configured on the API.',
+        totalsByCurrency: {},
+        transactions: [],
+      };
+    }
+
+    // This reporting endpoint must never access live Stripe data.
+    if (!secret.startsWith('sk_test_')) {
+      return {
+        mode: 'blocked',
+        available: false,
+        note: 'Financial reporting is restricted to Stripe test mode.',
+        totalsByCurrency: {},
+        transactions: [],
+      };
+    }
+
+    const stripe = new Stripe(secret);
+    const end = Math.floor(Date.now() / 1000);
+    const start = end - days * 24 * 60 * 60;
+
+    const totals: Record<string, {
+      payments: number;
+      refunds: number;
+      fees: number;
+      net: number;
+      paymentCount: number;
+      refundCount: number;
+    }> = {};
+
+    const transactions: Array<{
+      id: string;
+      type: string;
+      description: string | null;
+      currency: string;
+      amount: number;
+      fee: number;
+      net: number;
+      createdAt: string;
+      status: string;
+    }> = [];
+
+    let totalTransactions = 0;
+    let startingAfter: string | undefined;
+
+    while (true) {
+      const page = await stripe.balanceTransactions.list({
+        created: { gte: start, lte: end },
+        limit: 100,
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+      });
+
+      for (const item of page.data) {
+        totalTransactions++;
+        const currency = item.currency.toUpperCase();
+
+        totals[currency] ??= {
+          payments: 0,
+          refunds: 0,
+          fees: 0,
+          net: 0,
+          paymentCount: 0,
+          refundCount: 0,
+        };
+
+        const summary = totals[currency];
+
+        if (item.type === 'charge' || item.type === 'payment') {
+          summary.payments += item.amount;
+          summary.paymentCount++;
+          summary.fees += item.fee;
+          summary.net += item.net;
+        } else if (item.type === 'refund') {
+          summary.refunds += Math.abs(item.amount);
+          summary.refundCount++;
+          summary.fees += item.fee;
+          summary.net += item.net;
+        }
+
+        if (transactions.length < 100) {
+          transactions.push({
+            id: item.id,
+            type: item.type,
+            description: item.description,
+            currency,
+            amount: item.amount / 100,
+            fee: item.fee / 100,
+            net: item.net / 100,
+            createdAt: new Date(item.created * 1000).toISOString(),
+            status: item.status,
+          });
+        }
+      }
+
+      if (!page.has_more || page.data.length === 0) break;
+      startingAfter = page.data[page.data.length - 1].id;
+    }
+
+    const totalsByCurrency = Object.fromEntries(
+      Object.entries(totals).map(([currency, value]) => [
+        currency,
+        {
+          payments: Number((value.payments / 100).toFixed(2)),
+          refunds: Number((value.refunds / 100).toFixed(2)),
+          fees: Number((value.fees / 100).toFixed(2)),
+          net: Number((value.net / 100).toFixed(2)),
+          paymentCount: value.paymentCount,
+          refundCount: value.refundCount,
+        },
+      ]),
+    );
+
+    return {
+      mode: 'test',
+      available: true,
+      days,
+      startDate: new Date(start * 1000).toISOString(),
+      endDate: new Date(end * 1000).toISOString(),
+      totalTransactions,
+      displayedTransactions: transactions.length,
+      totalsByCurrency,
+      transactions,
+      note: 'Actual Stripe test-mode balance transactions. Net reflects the Stripe net amounts for charges, payments, and refunds; other balance adjustments are not included in these totals.',
+    };
+  }
+
   async health() {
     let database: 'healthy' | 'unavailable' = 'healthy';
     try {
