@@ -276,6 +276,24 @@ export class BillingService {
 
     const eventCreatedAt = new Date(event.created * 1000);
 
+    // Retrieve the actual subscription during checkout completion.
+    // This avoids relying only on a separate subscription webhook.
+    let checkoutSubscription: Stripe.Subscription | undefined;
+
+    if (event.type === 'checkout.session.completed') {
+      const checkoutSession = event.data.object as Stripe.Checkout.Session;
+
+      if (checkoutSession.subscription) {
+        const subscriptionId =
+          typeof checkoutSession.subscription === 'string'
+            ? checkoutSession.subscription
+            : checkoutSession.subscription.id;
+
+        checkoutSubscription =
+          await this.stripe.subscriptions.retrieve(subscriptionId);
+      }
+    }
+
     try {
       await this.prisma.$transaction(
         async (tx) => {
@@ -292,6 +310,14 @@ export class BillingService {
               event.data.object as Stripe.Checkout.Session,
               tx,
             );
+
+            if (checkoutSubscription) {
+              await this.syncStripeSubscription(
+                checkoutSubscription,
+                eventCreatedAt,
+                tx,
+              );
+            }
           } else {
             await this.syncStripeSubscription(
               event.data.object as Stripe.Subscription,
