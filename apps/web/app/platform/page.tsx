@@ -110,6 +110,12 @@ export default function PlatformDashboard() {
   const [performanceDays, setPerformanceDays] = useState<7 | 30 | 90 | 365>(30);
   const [performanceLoading, setPerformanceLoading] = useState(false);
   const [performanceError, setPerformanceError] = useState('');
+  const [feedbackSearch, setFeedbackSearch] = useState('');
+  const [feedbackCategory, setFeedbackCategory] = useState('ALL');
+  const [feedbackStatus, setFeedbackStatus] = useState('ALL');
+  const [feedbackRating, setFeedbackRating] = useState('ALL');
+
+
 
 
   const load = useCallback(async () => {
@@ -194,6 +200,37 @@ export default function PlatformDashboard() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not delete feedback.'); }
     finally { setBusyId(''); }
   }
+
+
+  const filteredFeedback = feedback.filter((item) => {
+    const search = feedbackSearch.trim().toLowerCase();
+    const matchesSearch =
+      !search ||
+      item.user.name.toLowerCase().includes(search) ||
+      item.user.email.toLowerCase().includes(search) ||
+      (item.comment ?? '').toLowerCase().includes(search);
+
+    return (
+      matchesSearch &&
+      (feedbackCategory === 'ALL' || item.category === feedbackCategory) &&
+      (feedbackStatus === 'ALL' || item.status === feedbackStatus) &&
+      (feedbackRating === 'ALL' || item.rating === Number(feedbackRating))
+    );
+  });
+
+  const ratingDistribution = [5, 4, 3, 2, 1].map((rating) => ({
+    rating,
+    count: feedback.filter((item) => item.rating === rating).length,
+  }));
+
+  const resolvedFeedback = feedback.filter(
+    (item) => item.status === 'RESOLVED'
+  ).length;
+
+  const averageRating =
+    feedback.length > 0
+      ? feedback.reduce((sum, item) => sum + item.rating, 0) / feedback.length
+      : null;
 
   return (
     <main className="min-h-screen bg-slate-950 px-5 pb-16 pt-24 text-white sm:px-8">
@@ -595,8 +632,186 @@ export default function PlatformDashboard() {
             <section className="rounded-2xl border border-white/10 bg-slate-900 p-6"><h2 className="text-lg font-semibold">Subscription distribution</h2><div className="mt-4 space-y-3">{overview.subscriptions.length === 0 ? <p className="text-sm text-slate-400">No subscription records yet.</p> : overview.subscriptions.map((item) => <div key={`${item.plan}-${item.status}`} className="flex items-center justify-between border-b border-white/10 pb-3 text-sm"><div><p className="font-semibold">{item.plan}</p><p className="text-xs text-slate-500">{item.status.replaceAll('_',' ')}</p></div><span className="text-lg font-semibold tabular-nums">{item.count}</span></div>)}</div><p className="mt-4 text-xs text-slate-500">Subscription counts are live database records. Gross MRR is an estimate from active Stripe price items; it is not net collected revenue.</p></section>
             <section className="rounded-2xl border border-white/10 bg-slate-900 p-6"><h2 className="text-lg font-semibold">Customer experience</h2><div className="mt-5 grid grid-cols-2 gap-4"><div className="rounded-xl bg-slate-950 p-4"><p className="text-xs text-slate-400">Average rating</p><p className="mt-2 text-3xl font-semibold">{overview.feedback.averageRating === null ? '—' : overview.feedback.averageRating.toFixed(1)}<span className="ml-1 text-lg text-amber-300">★</span></p></div><div className="rounded-xl bg-slate-950 p-4"><p className="text-xs text-slate-400">New feedback</p><p className="mt-2 text-3xl font-semibold">{overview.feedback.new}</p></div></div><p className="mt-4 text-sm text-slate-400">Review ratings, comments, feature requests, and reported problems below.</p></section>
           </div>
-          <section className="mt-6 rounded-2xl border border-white/10 bg-slate-900 p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Customer feedback and ratings</h2><p className="mt-1 text-sm text-slate-400">Most recent 250 submissions.</p></div><button onClick={() => void load()} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/5">Refresh</button></div>
-            <div className="mt-5 space-y-3">{feedback.length === 0 ? <p className="text-sm text-slate-400">No feedback submitted yet.</p> : feedback.map((item) => <article key={item.id} className="rounded-xl border border-white/10 bg-slate-950 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{item.user.name} <span className="font-normal text-slate-500">· {item.user.email}</span></p><p className="mt-1 text-xs text-slate-500">{item.category.replaceAll('_',' ')} · {new Date(item.createdAt).toLocaleString()}</p></div><div className="text-right"><p className="text-lg tracking-wider text-amber-300">{'★'.repeat(item.rating)}<span className="text-slate-700">{'★'.repeat(5-item.rating)}</span></p><div className="mt-2 flex items-center gap-2"><select value={item.status} disabled={busyId === item.id} onChange={(e) => void updateStatus(item.id, e.target.value)} className="rounded-lg border border-white/10 bg-slate-900 px-2 py-1 text-xs"><option value="NEW">New</option><option value="REVIEWED">Reviewed</option><option value="PLANNED">Planned</option><option value="RESOLVED">Resolved</option></select><button disabled={busyId === item.id} onClick={() => void deleteFeedback(item.id)} className="text-xs font-semibold text-rose-300 hover:text-rose-200">Delete</button></div></div></div>{item.comment && <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-300">{item.comment}</p>}</article>)}</div>
+
+          <section className="mt-6 rounded-2xl border border-white/10 bg-slate-900 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold">Customer feedback and ratings</h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Review customer experiences, manage reported issues, and track product improvements.
+                </p>
+              </div>
+              <button
+                onClick={() => void load()}
+                className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/5"
+              >
+                Refresh feedback
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                { label: 'Total submissions', value: feedback.length },
+                { label: 'New feedback', value: feedback.filter((item) => item.status === 'NEW').length },
+                { label: 'Resolved feedback', value: resolvedFeedback },
+                { label: 'Average rating', value: averageRating === null ? '—' : `${averageRating.toFixed(1)} / 5` },
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl bg-slate-950 p-4">
+                  <p className="text-xs text-slate-400">{item.label}</p>
+                  <p className="mt-2 text-2xl font-semibold tabular-nums">{item.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 rounded-xl border border-white/10 bg-slate-950 p-4">
+              <h3 className="font-semibold">Customer rating distribution</h3>
+              <p className="mt-1 text-xs text-slate-500">Ratings across the feedback currently loaded.</p>
+              <div className="mt-4 space-y-3">
+                {ratingDistribution.map((item) => (
+                  <div key={item.rating} className="flex items-center gap-3">
+                    <span className="w-12 text-xs text-amber-300">{item.rating} ★</span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-amber-300"
+                        style={{ width: `${feedback.length ? (item.count / feedback.length) * 100 : 0}%` }}
+                      />
+                    </div>
+                    <span className="w-8 text-right text-xs tabular-nums text-slate-400">{item.count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="sm:col-span-2">
+                <label className="text-xs font-semibold text-slate-400">Search feedback</label>
+                <input
+                  value={feedbackSearch}
+                  onChange={(e) => setFeedbackSearch(e.target.value)}
+                  placeholder="Customer name, email, or comment"
+                  className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2.5 text-sm outline-none focus:border-teal-300"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-400">Category</label>
+                <select
+                  value={feedbackCategory}
+                  onChange={(e) => setFeedbackCategory(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2.5 text-sm"
+                >
+                  <option value="ALL">All categories</option>
+                  <option value="GENERAL">General experience</option>
+                  <option value="FEATURE_REQUEST">Feature request</option>
+                  <option value="BUG_REPORT">Bug report</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-400">Status</label>
+                <select
+                  value={feedbackStatus}
+                  onChange={(e) => setFeedbackStatus(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2.5 text-sm"
+                >
+                  <option value="ALL">All statuses</option>
+                  <option value="NEW">New</option>
+                  <option value="REVIEWED">Reviewed</option>
+                  <option value="PLANNED">Planned</option>
+                  <option value="RESOLVED">Resolved</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-400">Star rating</label>
+                <select
+                  value={feedbackRating}
+                  onChange={(e) => setFeedbackRating(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2.5 text-sm"
+                >
+                  <option value="ALL">All ratings</option>
+                  <option value="5">5 stars</option>
+                  <option value="4">4 stars</option>
+                  <option value="3">3 stars</option>
+                  <option value="2">2 stars</option>
+                  <option value="1">1 star</option>
+                </select>
+              </div>
+              <div className="flex items-end">
+                <button
+                  onClick={() => {
+                    setFeedbackSearch('');
+                    setFeedbackCategory('ALL');
+                    setFeedbackStatus('ALL');
+                    setFeedbackRating('ALL');
+                  }}
+                  className="w-full rounded-lg border border-white/15 px-3 py-2.5 text-xs font-semibold hover:bg-white/5"
+                >
+                  Clear filters
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between">
+              <h3 className="font-semibold">Feedback submissions</h3>
+              <span className="text-xs text-slate-400">
+                Showing {filteredFeedback.length} of {feedback.length}
+              </span>
+            </div>
+
+            <div className="mt-3 space-y-3">
+              {filteredFeedback.length === 0 ? (
+                <div className="rounded-xl border border-white/10 bg-slate-950 p-6 text-center">
+                  <p className="text-sm text-slate-300">No matching feedback found.</p>
+                  <p className="mt-1 text-xs text-slate-500">Try changing your search or filters.</p>
+                </div>
+              ) : filteredFeedback.map((item) => (
+                <article key={item.id} className="rounded-xl border border-white/10 bg-slate-950 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{item.user.name}</p>
+                      <p className="mt-1 break-all text-xs text-slate-400">{item.user.email}</p>
+                      <p className="mt-2 text-xs text-slate-500">
+                        {item.category.replaceAll('_', ' ')} · {new Date(item.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-start gap-2 sm:items-end">
+                      <p className="text-lg tracking-wider text-amber-300">
+                        {'★'.repeat(item.rating)}
+                        <span className="text-slate-700">{'★'.repeat(5 - item.rating)}</span>
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={item.status}
+                          disabled={busyId === item.id}
+                          onChange={(e) => void updateStatus(item.id, e.target.value)}
+                          aria-label={`Update feedback status for ${item.user.name}`}
+                          className="rounded-lg border border-white/10 bg-slate-900 px-2 py-2 text-xs"
+                        >
+                          <option value="NEW">New</option>
+                          <option value="REVIEWED">Reviewed</option>
+                          <option value="PLANNED">Planned</option>
+                          <option value="RESOLVED">Resolved</option>
+                        </select>
+                        <button
+                          disabled={busyId === item.id}
+                          onClick={() => void deleteFeedback(item.id)}
+                          className="rounded-lg border border-rose-300/20 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-300/10 disabled:opacity-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {item.comment ? (
+                    <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-300">{item.comment}</p>
+                  ) : (
+                    <p className="mt-4 text-xs italic text-slate-500">No written comment provided.</p>
+                  )}
+                </article>
+              ))}
+            </div>
+            <p className="mt-4 text-xs leading-5 text-slate-500">
+              Feedback list is limited to the most recent 250 submissions returned by the platform API.
+              Deleting feedback permanently removes that submission.
+            </p>
           </section>
         </>}
       </div>
