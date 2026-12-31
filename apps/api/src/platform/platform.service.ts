@@ -166,6 +166,170 @@ export class PlatformService {
     };
   }
 
+
+  async getPerformanceAnalytics(daysInput = '30') {
+    const days = Number(daysInput);
+
+    if (![7, 30, 90, 365].includes(days)) {
+      throw new BadRequestException('Period must be 7, 30, 90, or 365 days.');
+    }
+
+    const startDate = new Date();
+    startDate.setUTCHours(0, 0, 0, 0);
+    startDate.setUTCDate(startDate.getUTCDate() - (days - 1));
+
+    const dateFilter = { gte: startDate };
+
+    const [
+      users,
+      companies,
+      cards,
+      leads,
+      events,
+      activeCards,
+    ] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { createdAt: dateFilter },
+        select: { createdAt: true },
+      }),
+      this.prisma.company.findMany({
+        where: { createdAt: dateFilter },
+        select: { createdAt: true },
+      }),
+      this.prisma.businessCard.findMany({
+        where: { createdAt: dateFilter },
+        select: { createdAt: true },
+      }),
+      this.prisma.lead.findMany({
+        where: { createdAt: dateFilter },
+        select: { createdAt: true, status: true, source: true },
+      }),
+      this.prisma.analyticsEvent.findMany({
+        where: { createdAt: dateFilter },
+        select: { createdAt: true, eventType: true, source: true },
+      }),
+      this.prisma.businessCard.count({
+        where: { isActive: true },
+      }),
+    ]);
+
+    const timeline = new Map<string, {
+      date: string;
+      users: number;
+      companies: number;
+      cards: number;
+      leads: number;
+      profileViews: number;
+      clicks: number;
+    }>();
+
+    for (let offset = 0; offset < days; offset++) {
+      const date = new Date(startDate);
+      date.setUTCDate(date.getUTCDate() + offset);
+      const key = date.toISOString().slice(0, 10);
+
+      timeline.set(key, {
+        date: key,
+        users: 0,
+        companies: 0,
+        cards: 0,
+        leads: 0,
+        profileViews: 0,
+        clicks: 0,
+      });
+    }
+
+    const addToTimeline = (
+      records: { createdAt: Date }[],
+      field: 'users' | 'companies' | 'cards' | 'leads',
+    ) => {
+      for (const record of records) {
+        const key = record.createdAt.toISOString().slice(0, 10);
+        const bucket = timeline.get(key);
+        if (bucket) bucket[field]++;
+      }
+    };
+
+    addToTimeline(users, 'users');
+    addToTimeline(companies, 'companies');
+    addToTimeline(cards, 'cards');
+    addToTimeline(leads, 'leads');
+
+    const eventsByType: Record<string, number> = {};
+    const sources: Record<string, number> = {};
+    const leadStatuses: Record<string, number> = {};
+    const leadSources: Record<string, number> = {};
+
+    for (const event of events) {
+      eventsByType[event.eventType] =
+        (eventsByType[event.eventType] ?? 0) + 1;
+
+      sources[event.source] = (sources[event.source] ?? 0) + 1;
+
+      const key = event.createdAt.toISOString().slice(0, 10);
+      const bucket = timeline.get(key);
+
+      if (bucket) {
+        if (event.eventType === 'PROFILE_VIEW') {
+          bucket.profileViews++;
+        }
+
+        if (
+          event.eventType === 'EMAIL_CLICK' ||
+          event.eventType === 'PHONE_CLICK' ||
+          event.eventType === 'WEBSITE_CLICK' ||
+          event.eventType === 'SOCIAL_CLICK'
+        ) {
+          bucket.clicks++;
+        }
+      }
+    }
+
+    let convertedLeads = 0;
+
+    for (const lead of leads) {
+      leadStatuses[lead.status] =
+        (leadStatuses[lead.status] ?? 0) + 1;
+
+      leadSources[lead.source] =
+        (leadSources[lead.source] ?? 0) + 1;
+
+      if (lead.status === 'CONVERTED') convertedLeads++;
+    }
+
+    const totalLeads = leads.length;
+
+    return {
+      days,
+      startDate: startDate.toISOString(),
+      endDate: new Date().toISOString(),
+      summary: {
+        newUsers: users.length,
+        newCompanies: companies.length,
+        newCards: cards.length,
+        activeCards,
+        newLeads: totalLeads,
+        convertedLeads,
+        leadConversionRate: totalLeads
+          ? Number(((convertedLeads / totalLeads) * 100).toFixed(1))
+          : 0,
+        profileViews: eventsByType.PROFILE_VIEW ?? 0,
+        clicks:
+          (eventsByType.EMAIL_CLICK ?? 0) +
+          (eventsByType.PHONE_CLICK ?? 0) +
+          (eventsByType.WEBSITE_CLICK ?? 0) +
+          (eventsByType.SOCIAL_CLICK ?? 0),
+        totalAnalyticsEvents: events.length,
+      },
+      timeline: Array.from(timeline.values()),
+      eventsByType,
+      trafficSources: sources,
+      leadStatuses,
+      leadSources,
+      note: 'Lead conversion rate is the percentage of leads created during this period that currently have CONVERTED status. Active cards is the current total, not a historical daily count.',
+    };
+  }
+
   async getFinancialReport(daysInput = '30') {
     const days = Number(daysInput);
     if (![7, 30, 90].includes(days)) {

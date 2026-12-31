@@ -51,6 +51,36 @@ type FinancialReport = {
   note: string;
 };
 
+type PerformanceAnalytics = {
+  days: number;
+  summary: {
+    newUsers: number;
+    newCompanies: number;
+    newCards: number;
+    activeCards: number;
+    newLeads: number;
+    convertedLeads: number;
+    leadConversionRate: number;
+    profileViews: number;
+    clicks: number;
+    totalAnalyticsEvents: number;
+  };
+  timeline: {
+    date: string;
+    users: number;
+    companies: number;
+    cards: number;
+    leads: number;
+    profileViews: number;
+    clicks: number;
+  }[];
+  eventsByType: Record<string, number>;
+  trafficSources: Record<string, number>;
+  leadStatuses: Record<string, number>;
+  leadSources: Record<string, number>;
+  note: string;
+};
+
 function formatStripeMoney(amount: number, currency: string) {
   const formatter = new Intl.NumberFormat(undefined, {
     style: 'currency',
@@ -76,6 +106,11 @@ export default function PlatformDashboard() {
   const [financialDays, setFinancialDays] = useState<7 | 30 | 90>(30);
   const [financialLoading, setFinancialLoading] = useState(false);
   const [financialError, setFinancialError] = useState('');
+  const [performance, setPerformance] = useState<PerformanceAnalytics | null>(null);
+  const [performanceDays, setPerformanceDays] = useState<7 | 30 | 90 | 365>(30);
+  const [performanceLoading, setPerformanceLoading] = useState(false);
+  const [performanceError, setPerformanceError] = useState('');
+
 
   const load = useCallback(async () => {
     try {
@@ -113,6 +148,31 @@ export default function PlatformDashboard() {
   useEffect(() => {
     void loadFinancialReport(financialDays);
   }, [financialDays, loadFinancialReport]);
+
+
+  const loadPerformanceAnalytics = useCallback(async (days: number) => {
+    setPerformanceLoading(true);
+    setPerformanceError('');
+
+    try {
+      const result = await parse(
+        await fetch(`/api/platform/performance?days=${days}`, {
+          cache: 'no-store',
+        })
+      );
+      setPerformance(result);
+    } catch (err) {
+      setPerformanceError(
+        err instanceof Error ? err.message : 'Unable to load performance analytics.'
+      );
+    } finally {
+      setPerformanceLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPerformanceAnalytics(performanceDays);
+  }, [performanceDays, loadPerformanceAnalytics]);
 
   async function updateStatus(id: string, status: string) {
     setBusyId(id); setError('');
@@ -311,6 +371,222 @@ export default function PlatformDashboard() {
                   )}
                 </div>
                 <p className="mt-4 text-xs text-slate-500">{financialReport.note}</p>
+              </>
+            )}
+          </section>
+
+
+          <section className="mt-6 rounded-2xl border border-teal-400/20 bg-slate-900 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-semibold">Business performance analytics</h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Customer growth, card adoption, engagement, and lead performance.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={performanceDays}
+                  onChange={(e) => setPerformanceDays(Number(e.target.value) as 7 | 30 | 90 | 365)}
+                  className="rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-sm"
+                  aria-label="Performance analytics period"
+                >
+                  <option value={7}>Last 7 days</option>
+                  <option value={30}>Last 30 days</option>
+                  <option value={90}>Last 90 days</option>
+                  <option value={365}>Last 365 days</option>
+                </select>
+                <button
+                  onClick={() => void loadPerformanceAnalytics(performanceDays)}
+                  disabled={performanceLoading}
+                  className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/5 disabled:opacity-50"
+                >
+                  {performanceLoading ? 'Loading...' : 'Refresh'}
+                </button>
+              </div>
+            </div>
+
+            {performanceError && (
+              <p className="mt-4 rounded-lg border border-rose-300/30 bg-rose-300/10 p-3 text-sm text-rose-200">
+                {performanceError}
+              </p>
+            )}
+
+            {!performance && performanceLoading && (
+              <p className="mt-5 text-sm text-slate-400">Loading business performance data...</p>
+            )}
+
+            {performance && (
+              <>
+                <div className="mt-5 grid gap-3 grid-cols-2 lg:grid-cols-4">
+                  {[
+                    { label: 'New users', value: performance.summary.newUsers },
+                    { label: 'New companies', value: performance.summary.newCompanies },
+                    { label: 'New digital cards', value: performance.summary.newCards },
+                    { label: 'Active cards · current', value: performance.summary.activeCards },
+                    { label: 'Profile views', value: performance.summary.profileViews },
+                    { label: 'Interaction clicks', value: performance.summary.clicks },
+                    { label: 'New leads', value: performance.summary.newLeads },
+                    { label: 'Converted leads', value: performance.summary.convertedLeads },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-xl bg-slate-950 p-4">
+                      <p className="text-xs text-slate-400">{item.label}</p>
+                      <p className="mt-2 text-2xl font-semibold tabular-nums">
+                        {item.value.toLocaleString()}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-5 grid gap-4 lg:grid-cols-2">
+                  <div className="rounded-xl border border-white/10 bg-slate-950 p-4">
+                    <h3 className="font-semibold">Customer and card growth</h3>
+                    <p className="mt-1 text-xs text-slate-500">Daily new registrations and cards</p>
+                    <div className="mt-4 space-y-4">
+                      {[
+                        { label: 'Users', value: performance.summary.newUsers, color: 'bg-teal-400' },
+                        { label: 'Companies', value: performance.summary.newCompanies, color: 'bg-sky-400' },
+                        { label: 'Cards', value: performance.summary.newCards, color: 'bg-violet-400' },
+                      ].map((item) => {
+                        const max = Math.max(
+                          performance.summary.newUsers,
+                          performance.summary.newCompanies,
+                          performance.summary.newCards,
+                          1
+                        );
+                        return (
+                          <div key={item.label}>
+                            <div className="mb-1 flex justify-between text-xs">
+                              <span className="text-slate-300">{item.label}</span>
+                              <span className="tabular-nums text-slate-400">{item.value}</span>
+                            </div>
+                            <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                              <div
+                                className={`h-full rounded-full ${item.color}`}
+                                style={{ width: `${(item.value / max) * 100}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-white/10 bg-slate-950 p-4">
+                    <h3 className="font-semibold">Lead performance</h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Conversion rate based on leads created during this period
+                    </p>
+                    <p className="mt-4 text-4xl font-semibold text-teal-300 tabular-nums">
+                      {performance.summary.leadConversionRate.toFixed(1)}%
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {performance.summary.convertedLeads} converted of {performance.summary.newLeads} new leads
+                    </p>
+                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-teal-400"
+                        style={{ width: `${Math.min(100, performance.summary.leadConversionRate)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <div className="rounded-xl border border-white/10 bg-slate-950 p-4">
+                    <h3 className="font-semibold">Lead status breakdown</h3>
+                    <div className="mt-4 space-y-3">
+                      {Object.entries(performance.leadStatuses).length === 0 ? (
+                        <p className="text-sm text-slate-400">No leads in this period.</p>
+                      ) : Object.entries(performance.leadStatuses).map(([status, count]) => (
+                        <div key={status} className="flex items-center justify-between border-b border-white/5 pb-2 text-sm">
+                          <span className="text-slate-300">{status.replaceAll('_', ' ')}</span>
+                          <span className="font-semibold tabular-nums">{count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-white/10 bg-slate-950 p-4">
+                    <h3 className="font-semibold">Traffic sources</h3>
+                    <p className="mt-1 text-xs text-slate-500">Analytics events grouped by source</p>
+                    <div className="mt-4 space-y-3">
+                      {Object.entries(performance.trafficSources).length === 0 ? (
+                        <p className="text-sm text-slate-400">No traffic data in this period.</p>
+                      ) : Object.entries(performance.trafficSources).map(([source, count]) => (
+                        <div key={source} className="flex items-center justify-between border-b border-white/5 pb-2 text-sm">
+                          <span className="text-slate-300">{source}</span>
+                          <span className="font-semibold tabular-nums">{count.toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-xl border border-white/10 bg-slate-950 p-4">
+                  <h3 className="font-semibold">Engagement breakdown</h3>
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {Object.entries(performance.eventsByType).map(([event, count]) => (
+                      <div key={event} className="rounded-lg bg-slate-900 p-3">
+                        <p className="text-[11px] leading-4 text-slate-400">{event.replaceAll('_', ' ')}</p>
+                        <p className="mt-2 text-xl font-semibold tabular-nums">{count.toLocaleString()}</p>
+                      </div>
+                    ))}
+                  </div>
+                  {Object.keys(performance.eventsByType).length === 0 && (
+                    <p className="text-sm text-slate-400">No engagement events in this period.</p>
+                  )}
+                </div>
+
+                <div className="mt-4 rounded-xl border border-white/10 bg-slate-950 p-4">
+                  <h3 className="font-semibold">Daily activity trend</h3>
+                  <p className="mt-1 text-xs text-slate-500">Profile views and new leads</p>
+                  <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-400">
+                    <span><span className="mr-2 inline-block h-2 w-2 rounded-full bg-teal-400" />Profile views</span>
+                    <span><span className="mr-2 inline-block h-2 w-2 rounded-full bg-violet-400" />New leads</span>
+                  </div>
+                  <div className="mt-3 overflow-hidden">
+                    {(() => {
+                      const rows = performance.timeline;
+                      const maximum = Math.max(
+                        ...rows.map((item) => Math.max(item.profileViews, item.leads)),
+                        1
+                      );
+                      const point = (index: number, value: number) => {
+                        const x = rows.length <= 1 ? 360 : (index / (rows.length - 1)) * 700 + 10;
+                        const y = 155 - (value / maximum) * 140;
+                        return `${x},${y}`;
+                      };
+                      return (
+                        <svg viewBox="0 0 720 170" className="h-44 w-full" role="img" aria-label="Daily profile views and lead trend">
+                          <line x1="10" y1="155" x2="710" y2="155" stroke="#475569" strokeWidth="1" />
+                          <polyline
+                            fill="none"
+                            stroke="#2dd4bf"
+                            strokeWidth="2.5"
+                            strokeLinejoin="round"
+                            strokeLinecap="round"
+                            points={rows.map((item, index) => point(index, item.profileViews)).join(' ')}
+                          />
+                          <polyline
+                            fill="none"
+                            stroke="#a78bfa"
+                            strokeWidth="2.5"
+                            strokeLinejoin="round"
+                            strokeLinecap="round"
+                            points={rows.map((item, index) => point(index, item.leads)).join(' ')}
+                          />
+                        </svg>
+                      );
+                    })()}
+                  </div>
+                  <div className="flex justify-between text-[10px] text-slate-500">
+                    <span>{performance.timeline[0]?.date ?? ''}</span>
+                    <span>{performance.timeline.at(-1)?.date ?? ''}</span>
+                  </div>
+                </div>
+
+                <p className="mt-4 text-xs leading-5 text-slate-500">{performance.note}</p>
               </>
             )}
           </section>
