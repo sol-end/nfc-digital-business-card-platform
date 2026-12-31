@@ -530,9 +530,23 @@ export default function Dashboard() {
   ];
 
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-10 text-white">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-10 flex items-center justify-between">
+    <main className="dashboard-shell min-h-screen bg-slate-950 px-6 py-10 text-white">
+      <aside className="dashboard-sidebar" aria-label="Dashboard navigation">
+        <div className="dashboard-sidebar-brand">
+          <span className="dashboard-brand-mark" aria-hidden="true">N</span>
+          <span>NFCConnect</span>
+        </div>
+        <p className="dashboard-nav-label">WORKSPACE</p>
+        <nav className="dashboard-nav" aria-label="Workspace sections">
+          <Link href="#overview"><span aria-hidden="true">⌂</span>Overview</Link>
+          <Link href="#analytics"><span aria-hidden="true">◫</span>Analytics</Link>
+          <Link href="#leads"><span aria-hidden="true">♧</span>Leads</Link>
+          <Link href="#create-card"><span aria-hidden="true">＋</span>Create card</Link>
+          <Link href="#my-cards"><span aria-hidden="true">▣</span>My cards</Link>
+        </nav>
+      </aside>
+      <div className="dashboard-content mx-auto max-w-5xl">
+        <header className="dashboard-header mb-10 flex items-center justify-between">
           <h1 className="text-3xl font-bold">Your dashboard</h1>
 
           <div className="flex items-center gap-5">
@@ -665,7 +679,7 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="mb-8 grid gap-4 sm:grid-cols-2">
+        <section className="dashboard-metrics mb-8 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
             <p className="text-sm text-slate-400">
               Total profile views

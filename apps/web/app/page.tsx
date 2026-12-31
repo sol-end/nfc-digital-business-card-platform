@@ -103,7 +103,7 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#07111f] text-white">
+    <main className="home-page min-h-screen overflow-hidden bg-[#07111f] text-white">
       <header className="sticky top-0 z-50 border-b border-white/[0.07] bg-[#07111f]/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
           <Link href="/" className="flex items-center gap-3">
@@ -187,82 +187,198 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-lg">
-            <div className="absolute -inset-8 rounded-[3rem] bg-gradient-to-br from-cyan-400/15 via-blue-500/10 to-transparent blur-2xl" />
+          <div className="home-hero-visual">
+            <div className="home-device-glow" aria-hidden="true" />
 
-            <div className="relative rotate-1 rounded-[2rem] border border-white/10 bg-[#101e30] p-5 shadow-2xl shadow-black/40 sm:p-7">
-              <div className="mb-6 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
-                  <span className="text-xs font-semibold tracking-widest text-slate-400">DIGITAL PROFILE</span>
-                </div>
-                <span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs text-cyan-300">Live preview</span>
-              </div>
+            <div className="home-device-stage">
+              <span className="home-device-side-button home-device-volume" aria-hidden="true" />
+              <span className="home-device-side-button home-device-power" aria-hidden="true" />
 
-              <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0a1625]">
-                <div className="relative h-32 overflow-hidden bg-gradient-to-br from-cyan-500/30 via-blue-700/40 to-[#0a1625]">
-                  <div className="absolute -right-8 -top-20 h-56 w-56 rounded-full border border-cyan-300/20" />
-                  <div className="absolute -right-2 -top-14 h-44 w-44 rounded-full border border-cyan-300/20" />
-                  <div className="absolute bottom-4 left-5 text-xs font-semibold tracking-[0.25em] text-cyan-100/70">CONNECT • SHARE • GROW</div>
-                </div>
-
-                <div className="px-6 pb-6">
-                  <div className="-mt-11 flex items-end justify-between">
-                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-[#0a1625] bg-gradient-to-br from-cyan-300 to-blue-600 text-3xl font-black text-slate-950 shadow-lg">
-                      JD
+              <div className="home-device">
+                <div className="home-device-frame">
+                  <div className="home-device-screen">
+                    <div className="home-device-status">
+                      <span>9:41</span>
+                      <span className="home-device-status-icons">●  ◔  ▰</span>
                     </div>
-                    <span className="mb-2 rounded-lg border border-cyan-400/20 bg-cyan-400/10 px-3 py-1.5 text-xs font-medium text-cyan-300">NFC enabled</span>
-                  </div>
 
-                  <div className="mt-4">
-                    <h3 className="text-2xl font-bold">Jordan Davis</h3>
-                    <p className="mt-1 text-sm text-cyan-300">Business Consultant</p>
-                    <p className="mt-1 text-sm text-slate-400">Your Company</p>
-                  </div>
-
-                  <p className="mt-5 text-sm leading-6 text-slate-400">
-                    Building relationships and creating opportunities through better connections.
-                  </p>
-
-                  <div className="mt-6 grid grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
-                      <div className="text-xs text-slate-500">EMAIL</div>
-                      <div className="mt-1 truncate text-sm font-medium">jordan@example.com</div>
+                    <div className="home-device-island" aria-hidden="true">
+                      <span />
+                      <i />
                     </div>
-                    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
-                      <div className="text-xs text-slate-500">WEBSITE</div>
-                      <div className="mt-1 truncate text-sm font-medium">yourcompany.com</div>
+
+                    <div className="home-public-topbar">
+                      <div className="home-public-brand">
+                        <span className="home-public-brand-icon">N</span>
+                        <span>NFCConnect</span>
+                      </div>
+                      <span className="home-public-menu">•••</span>
                     </div>
-                  </div>
 
-                  <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-cyan-400 py-3 font-bold text-slate-950">
-                    <span>＋</span> Save contact
-                  </div>
-                </div>
-              </div>
+                    <div className="home-public-content">
+                      <div className="home-public-profile">
+                        <div className="home-public-avatar">
+                          <img
+                            src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=320&h=320&q=90"
+                            alt="Illustrative profile portrait of Jordan Davis"
+                          />
+                          <span className="home-public-online" />
+                        </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-3">
-                <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3 text-center">
-                  <div className="text-xl font-bold text-cyan-300">NFC</div>
-                  <div className="mt-1 text-[11px] text-slate-400">Tap to share</div>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3 text-center">
-                  <div className="text-xl font-bold text-cyan-300">QR</div>
-                  <div className="mt-1 text-[11px] text-slate-400">Scan to connect</div>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3 text-center">
-                  <div className="text-xl font-bold text-cyan-300">CRM</div>
-                  <div className="mt-1 text-[11px] text-slate-400">Track leads</div>
+                        <span className="home-public-eyebrow">HELLO, I'M</span>
+                        <h3>Jordan Davis</h3>
+                        <p className="home-public-job">Business Consultant</p>
+                        <p className="home-public-company">Your Company</p>
+                      </div>
+
+                      <p className="home-public-bio">
+                        Building relationships and creating opportunities through better connections.
+                      </p>
+
+                      <div className="home-public-contact">
+                        <div className="home-public-contact-row">
+                          <span className="home-public-contact-icon">✉</span>
+                          <div>
+                            <small>EMAIL</small>
+                            <strong>jordan@example.com</strong>
+                          </div>
+                        </div>
+                        <div className="home-public-contact-row">
+                          <span className="home-public-contact-icon">⌕</span>
+                          <div>
+                            <small>PHONE</small>
+                            <strong>+1 (555) 123-4567</strong>
+                          </div>
+                        </div>
+                        <div className="home-public-contact-row">
+                          <span className="home-public-contact-icon">↗</span>
+                          <div>
+                            <small>WEBSITE</small>
+                            <strong>yourcompany.com</strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="home-public-social">
+                        <span>in</span>
+                        <span>◎</span>
+                        <span>f</span>
+                        <span>↗</span>
+                      </div>
+
+                      <div className="home-public-save">
+                        <span>＋</span>
+                        Save Contact
+                      </div>
+
+                      <div className="home-public-connect">
+                        <div>
+                          <strong>Let's connect</strong>
+                          <small>Have a question? Get in touch.</small>
+                        </div>
+                        <span>↗</span>
+                      </div>
+
+                      <div className="home-public-powered">
+                        Digital identity. One simple connection.
+                      </div>
+                    </div>
+
+                    <div className="home-device-home-indicator" aria-hidden="true" />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="relative mt-5 w-full max-w-sm rounded-2xl border border-white/10 bg-[#13243a] p-4 shadow-xl sm:mt-6 sm:ml-auto lg:mr-2">
-              <div className="text-xs text-slate-400">Your connections</div>
-              <div className="mt-1 text-xl font-bold">
-                One smart platform<span className="text-cyan-400">.</span>
+            <div className="home-device-floating-note">
+              <span className="home-device-note-icon">⌁</span>
+              <div>
+                <strong>One tap. One connection.</strong>
+                <small>Your digital identity, everywhere.</small>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+
+      <section className="home-showcase relative overflow-hidden border-y border-white/[0.07] py-24">
+        <div className="pointer-events-none absolute left-1/2 top-0 h-80 w-80 -translate-x-1/2 rounded-full bg-cyan-400/[0.08] blur-[110px]" />
+        <div className="relative mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-sm font-bold tracking-[0.2em] text-cyan-400">YOUR IDENTITY. REIMAGINED.</p>
+            <h2 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">
+              A card worth remembering.
+            </h2>
+            <p className="mt-5 leading-7 text-slate-400">
+              Make a stronger first impression with a digital profile that brings your professional identity and contact details together.
+            </p>
+          </div>
+
+          <div className="mt-16 grid items-center gap-7 md:grid-cols-3">
+            <article className="home-showcase-card home-card-personal">
+              <div className="home-card-cover">
+                <span className="home-card-tag">PERSONAL PROFILE</span>
+              </div>
+              <div className="home-card-content">
+                <div className="home-card-avatar home-card-photo">
+                  <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=180&h=180&q=85" alt="Sample portrait for Jordan Davis" />
+                </div>
+                <h3>Jordan Davis</h3>
+                <p className="home-card-role">Business Consultant</p>
+                <p className="home-card-description">Building relationships and creating opportunities through better connections.</p>
+                <div className="home-card-details">
+                  <span>✉ jordan@example.com</span>
+                  <span>↗ yourwebsite.com</span>
+                </div>
+                <div className="home-card-action">＋ Save contact</div>
+              </div>
+            </article>
+
+            <article className="home-showcase-card home-card-company">
+              <div className="home-card-cover">
+                <span className="home-card-tag">COMPANY PROFILE</span>
+              </div>
+              <div className="home-card-content">
+                <div className="home-company-mark">N</div>
+                <h3>Northstar Studio</h3>
+                <p className="home-card-role">Creative & Digital Solutions</p>
+                <p className="home-card-description">One professional destination for your company information and ways to connect.</p>
+                <div className="home-card-details">
+                  <span>✉ hello@northstar.example</span>
+                  <span>↗ northstar.example</span>
+                </div>
+                <div className="home-card-action">Explore company</div>
+              </div>
+            </article>
+
+            <article className="home-showcase-card home-card-professional">
+              <div className="home-card-cover">
+                <span className="home-card-tag">PROFESSIONAL PROFILE</span>
+              </div>
+              <div className="home-card-content">
+                <div className="home-card-avatar home-card-photo home-avatar-violet">
+                  <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=180&h=180&q=85" alt="Sample portrait for Alex Morgan" />
+                </div>
+                <h3>Alex Morgan</h3>
+                <p className="home-card-role">Technology Professional</p>
+                <p className="home-card-description">Share your professional details and make it easy for new connections to reach you.</p>
+                <div className="home-card-details">
+                  <span>✉ alex@example.com</span>
+                  <span>↗ Connect online</span>
+                </div>
+                <div className="home-card-action">＋ Connect with me</div>
+              </div>
+            </article>
+          </div>
+
+          <p className="mt-9 text-center text-xs text-slate-500">
+            Illustrative card previews. Your own profile displays the information you choose to share.
+          </p>
+          <div className="mt-9 text-center">
+            <a href="#get-started" className="inline-flex items-center justify-center rounded-xl bg-cyan-400 px-7 py-3.5 font-bold text-slate-950 shadow-lg shadow-cyan-400/15 transition hover:-translate-y-0.5 hover:bg-cyan-300">
+              Create your digital card <span className="ml-2">→</span>
+            </a>
           </div>
         </div>
       </section>
@@ -353,8 +469,8 @@ export default function Home() {
             </div>
           </div>
 
-          <div id="auth-form" className="rounded-3xl border border-white/10 bg-[#101e30] p-7 shadow-2xl shadow-black/20 sm:p-9">
-            <div className="mb-7 flex gap-2 rounded-xl bg-[#091522] p-1">
+          <div id="auth-form" className="home-auth-panel rounded-3xl border border-white/10 bg-[#101e30] p-7 shadow-2xl shadow-black/20 sm:p-9">
+            <div className="home-auth-tabs mb-7 flex gap-2 rounded-xl bg-[#091522] p-1">
               <button
                 type="button"
                 onClick={() => switchMode('register')}
@@ -388,9 +504,9 @@ export default function Home() {
                 : 'Sign in to manage your cards and connections.'}
             </p>
 
-            <form onSubmit={submit} className="mt-7 space-y-5">
+            <form onSubmit={submit} className="home-auth-fields mt-7 space-y-5">
               {mode === 'register' && (
-                <label className="block text-sm font-medium text-slate-300">
+                <label className="home-auth-label block text-sm font-medium text-slate-300">
                   Full name
                   <input
                     required
@@ -399,12 +515,12 @@ export default function Home() {
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     placeholder="Your full name"
-                    className="mt-2 w-full rounded-xl border border-white/10 bg-[#091522] px-4 py-3.5 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400"
+                    className="home-auth-input mt-2 w-full rounded-xl border border-white/10 bg-[#091522] px-4 py-3.5 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400"
                   />
                 </label>
               )}
 
-              <label className="block text-sm font-medium text-slate-300">
+              <label className="home-auth-label block text-sm font-medium text-slate-300">
                 Email address
                 <input
                   type="email"
@@ -415,11 +531,11 @@ export default function Home() {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com"
-                  className="mt-2 w-full rounded-xl border border-white/10 bg-[#091522] px-4 py-3.5 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400"
+                  className="home-auth-input mt-2 w-full rounded-xl border border-white/10 bg-[#091522] px-4 py-3.5 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400"
                 />
               </label>
 
-              <label className="block text-sm font-medium text-slate-300">
+              <label className="home-auth-label block text-sm font-medium text-slate-300">
                 Password
                 <input
                   type="password"
@@ -431,12 +547,12 @@ export default function Home() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder={mode === 'register' ? 'At least 12 characters' : 'Your password'}
-                  className="mt-2 w-full rounded-xl border border-white/10 bg-[#091522] px-4 py-3.5 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400"
+                  className="home-auth-input mt-2 w-full rounded-xl border border-white/10 bg-[#091522] px-4 py-3.5 text-white outline-none transition placeholder:text-slate-600 focus:border-cyan-400"
                 />
               </label>
 
               {error && (
-                <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-300">
+                <p role="alert" className="home-auth-error rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-300">
                   {error}
                 </p>
               )}
@@ -444,7 +560,7 @@ export default function Home() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-cyan-400 px-5 py-4 font-bold text-slate-950 shadow-lg shadow-cyan-400/10 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
+                className="home-auth-submit w-full rounded-xl bg-cyan-400 px-5 py-4 font-bold text-slate-950 shadow-lg shadow-cyan-400/10 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading
                   ? 'Please wait...'
