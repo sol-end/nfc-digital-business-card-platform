@@ -244,7 +244,7 @@ export class BillingService {
   }
 
   async handleWebhook(rawBody: Buffer | undefined, signature: string | undefined) {
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
 
     if (!rawBody || !Buffer.isBuffer(rawBody) || !signature || !webhookSecret) {
       throw new BadRequestException(
@@ -260,7 +260,22 @@ export class BillingService {
         signature,
         webhookSecret,
       );
-    } catch {
+    }
+    catch (error) {
+      console.error(
+        '[Stripe webhook] Signature verification failed.',
+        {
+          error: error instanceof Error ? error.message : String(error),
+          rawBodyIsBuffer: Buffer.isBuffer(rawBody),
+          rawBodyLength: Buffer.isBuffer(rawBody) ? rawBody.length : null,
+          signaturePresent: Boolean(signature),
+          secretPresent: Boolean(webhookSecret),
+          secretContainsWhitespace: Boolean(
+            webhookSecret && /\\s/.test(webhookSecret),
+          ),
+        },
+      );
+
       throw new BadRequestException('Invalid Stripe webhook signature.');
     }
 
