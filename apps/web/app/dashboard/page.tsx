@@ -530,7 +530,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <main className="dashboard-shell min-h-screen bg-slate-950 px-6 py-10 text-white">
+    <main id="overview" className="dashboard-shell min-h-screen bg-slate-950 px-6 py-10 text-white">
       <aside className="dashboard-sidebar" aria-label="Dashboard navigation">
         <div className="dashboard-sidebar-brand">
           <span className="dashboard-brand-mark" aria-hidden="true">N</span>
@@ -679,7 +679,7 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="dashboard-metrics mb-8 grid gap-4 sm:grid-cols-2">
+        <section id="analytics" className="dashboard-metrics mb-8 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
             <p className="text-sm text-slate-400">
               Total profile views
@@ -784,7 +784,7 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <section id="leads" className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold">Lead management</h2>
@@ -907,7 +907,7 @@ export default function Dashboard() {
         </section>
 
         <div className="grid gap-8 lg:grid-cols-2">
-          <section className="rounded-2xl bg-slate-900 p-6">
+          <section id="create-card" className="rounded-2xl bg-slate-900 p-6">
             <h2 className="mb-2 text-xl font-bold">
               {editingId ? 'Edit business card' : 'Create business card'}
             </h2>
@@ -1056,7 +1056,7 @@ export default function Dashboard() {
             </form>
           </section>
 
-          <section>
+          <section id="my-cards">
             <h2 className="mb-6 text-xl font-bold">
               Your business cards
             </h2>
